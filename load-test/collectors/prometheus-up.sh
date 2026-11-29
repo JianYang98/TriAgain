@@ -11,6 +11,14 @@ USAGE='사용법: APP_PUBLIC_IP=<앱 공인 IP> prometheus-up.sh
   다른 컨테이너(로컬 앱) = 같은 DOCKER_NETWORK의 <컨테이너 이름>:<port>.
   TSDB는 $PROM_DATA_DIR/data에 이어 쌓인다. 이 스크립트는 지우지 않지만, 보존 기간(가장 새 데이터 기준)을
   넘긴 블록은 Prometheus가 지운다. 짧은 PROM_RETENTION으로 한 번만 켜도 옛 데이터가 지워질 수 있다.
+  기본 폴더(tsdb)는 운영 수집용이다. 테스트 대상은 폴더를 따로 준다. 켜져 있으면 먼저 내린다. 저장소 루트에서:
+    ./load-test/collectors/prometheus-down.sh
+    APP_TARGET=<테스트 호스트>:8081 PROM_DATA_DIR="$HOME/Projects/triagain-monitoring/tsdb-test" \
+      ./load-test/collectors/prometheus-up.sh
+  지난 테스트 run은 같은 폴더로 다시 올린 뒤 Grafana 시간 범위를 그 run에 맞춰 본다. 보존 기간 안의 것만 남아 있고,
+  처음 쓰는 폴더는 올린 뒤부터 보인다. 보려고 올려도 수집은 다시 시작된다.
+  같은 대상의 run은 같은 폴더에 이어 쌓는다. 다른 대상에 같은 폴더를 쓰면 이름과 라벨(instance=app)이 같은
+  메트릭이 한 시계열에 쌓여 출처를 구분할 수 없다.
   결과: 127.0.0.1:9090 Prometheus, 127.0.0.1:3000 Grafana (loopback에만 바인드). 끄기: prometheus-down.sh
   종료 코드: 0 · 1 입력 오류 · 2 실행 실패(이름·포트 충돌, promtool 실패, 기동 실패)'
 DIR=$(cd "$(dirname "$0")" && pwd)
