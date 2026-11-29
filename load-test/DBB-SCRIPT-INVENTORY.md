@@ -14,7 +14,7 @@
 | [poll-redis.sh](collectors/poll-redis.sh) | 앱 EC2 | REDIS_CLI NAMESPACE RUN_ID CREW_ID EXPECTED_TOTAL MAX_WAIT_SEC | members/seq/pending/processing·DB 최신 표본 확인 |
 | [tcp-collect.sh](collectors/tcp-collect.sh) / [tcp-delta.sh](collectors/tcp-delta.sh) | 앱 EC2 | APP_CONTAINER PORT OUT_DIR | namespace/host nstat·ss·Accept Queue·증가량 |
 | [mpstat-run.sh](collectors/mpstat-run.sh) / [vmstat-run.sh](collectors/vmstat-run.sh) | 앱·Redis EC2 | RUN_ID OUT_DIR, Redis OUT_NAME | CPU/메모리·swap 원본·PID·STOP |
-| [prometheus-up.sh](collectors/prometheus-up.sh) / [prometheus-down.sh](collectors/prometheus-down.sh) | Mac | APP_TARGET 또는APP_PUBLIC_IP·PROM_DATA_DIR, 선택Grafana 비공개 비밀번호 | loopback Prometheus/Grafana. 기존 컨테이너 충돌 시 중단. down 동작은 별도 확인 후 실행 |
+| [prometheus-up.sh](collectors/prometheus-up.sh) / [prometheus-down.sh](collectors/prometheus-down.sh) | Mac | APP_TARGET 또는APP_PUBLIC_IP, 선택PROM_DATA_DIR(기본 `$HOME/Projects/triagain-monitoring/tsdb`)·PROM_RETENTION(기본 20d)·Grafana 비공개 비밀번호 | loopback Prometheus/Grafana. 기존 컨테이너 충돌 시 중단. down 동작은 별도 확인 후 실행 |
 | [prom-export.sh](collectors/prom-export.sh) | Mac | START_MS END_MS OUT_DIR | 같은 구간 prom JSON. exit0성공/3node경고/그외실패. 기존prom파일이 있으면 새 하위폴더 사용 |
 | [rds-os-export.sh](collectors/rds-os-export.sh) | AWS 조회 권한이 있는 환경 | 스크립트 usage에 정의한 RDS 식별자·시간 | 선택적 Enhanced Monitoring 회수. 이번 정리에서 AWS 호출하지 않음 |
 | [crew-join-redis.sh](../scripts/crew-join-redis.sh) | 앱 EC2 | init/preflight·NAMESPACE/RUN_ID/crew·PSQL/REDIS_CLI | 기존제품 스크립트 사용. 초기화 전 새 run 키 부재 확인 |

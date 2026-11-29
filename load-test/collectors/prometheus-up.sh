@@ -1,14 +1,16 @@
 #!/usr/bin/env bash
 # 맥에서 Prometheus(1초 scrape) + Grafana(기존 대시보드 복사본) 기동 — C8 §3-2. 세션 동안 켜 두고 run마다 재기동하지 않는다.
 set -euo pipefail
-USAGE='사용법: APP_PUBLIC_IP=<앱 공인 IP> PROM_DATA_DIR=<TSDB 보존 폴더> prometheus-up.sh
+USAGE='사용법: APP_PUBLIC_IP=<앱 공인 IP> prometheus-up.sh
   선택: APP_TARGET(기본 $APP_PUBLIC_IP:8081. 주면 APP_PUBLIC_IP 불필요)
+        PROM_DATA_DIR(기본 $HOME/Projects/triagain-monitoring/tsdb. 생략할 때만 기본값, 빈 값은 입력 오류)
         NODE_TARGETS(기본 host.docker.internal:9100, 쉼표로 여러 개 — 9100=instance app, 9101=instance redis)
-        DOCKER_NETWORK(기본 <접두어>-monitoring, 없으면 만든다) CONTAINER_PREFIX(기본 dbb) PROM_RETENTION(기본 14d)
+        DOCKER_NETWORK(기본 <접두어>-monitoring, 없으면 만든다) CONTAINER_PREFIX(기본 dbb) PROM_RETENTION(기본 20d)
         GF_SECURITY_ADMIN_PASSWORD(주면 Grafana admin 비밀번호로 넘긴다. 익명 Viewer로도 대시보드를 볼 수 있다)
   컨테이너 안의 localhost는 그 컨테이너 자신이다: 맥의 SSH 터널 = host.docker.internal:<port>,
   다른 컨테이너(로컬 앱) = 같은 DOCKER_NETWORK의 <컨테이너 이름>:<port>.
-  PROM_DATA_DIR 예: load-test/results/<YYYYMMDD>/prometheus (gitignore 대상) 또는 저장소 밖. 지우지 않는다.
+  TSDB는 $PROM_DATA_DIR/data에 이어 쌓인다. 이 스크립트는 지우지 않지만, 보존 기간(가장 새 데이터 기준)을
+  넘긴 블록은 Prometheus가 지운다. 짧은 PROM_RETENTION으로 한 번만 켜도 옛 데이터가 지워질 수 있다.
   결과: 127.0.0.1:9090 Prometheus, 127.0.0.1:3000 Grafana (loopback에만 바인드). 끄기: prometheus-down.sh
   종료 코드: 0 · 1 입력 오류 · 2 실행 실패(이름·포트 충돌, promtool 실패, 기동 실패)'
 DIR=$(cd "$(dirname "$0")" && pwd)
@@ -19,7 +21,9 @@ PROM_IMAGE=prom/prometheus:v3.15.0  # 2026-09-25 빌드. latest 금지 (C8 §3-2
 GRAFANA_IMAGE=grafana/grafana:13.2.3 # 2026-09-28 빌드
 
 [[ -n "${APP_TARGET:-}${APP_PUBLIC_IP:-}" ]] || { printf '%s\n' "$USAGE" >&2; die 1 "APP_PUBLIC_IP 또는 APP_TARGET이 필요하다"; }
+PROM_DATA_DIR=${PROM_DATA_DIR-$HOME/Projects/triagain-monitoring/tsdb} # 콜론 없음: 빈 값은 아래에서 거절
 require_env PROM_DATA_DIR
+RETENTION=${PROM_RETENTION:-20d}
 APP_TARGET=${APP_TARGET:-$APP_PUBLIC_IP:8081}
 NODE_TARGETS=${NODE_TARGETS:-host.docker.internal:9100}
 PREFIX=${CONTAINER_PREFIX:-dbb}
@@ -65,7 +69,7 @@ fi
 docker run -d --rm --name "$PROM" --network "$NET" -p 127.0.0.1:9090:9090 \
 	-v "$CFG:/etc/prometheus/prometheus.yml:ro" -v "$PROM_DATA_DIR/data:/prometheus" \
 	"$PROM_IMAGE" --config.file=/etc/prometheus/prometheus.yml \
-	--storage.tsdb.path=/prometheus --storage.tsdb.retention.time="${PROM_RETENTION:-14d}" >/dev/null ||
+	--storage.tsdb.path=/prometheus --storage.tsdb.retention.time="$RETENTION" >/dev/null ||
 	die 2 "Prometheus 기동 실패"
 
 # 외부로 나가는 요청(업데이트 확인·사용 통계·플러그인 자동 설치)을 끈다
@@ -93,5 +97,5 @@ wait_http Grafana http://127.0.0.1:3000/api/health 90 "$GRAF"
 echo "== 바인드 (127.0.0.1만이어야 한다)"
 docker port "$PROM"
 docker port "$GRAF"
-echo "== 대상: triagain=$APP_TARGET node=$NODE_TARGETS · 설정 $CFG · TSDB $PROM_DATA_DIR/data (보존 ${PROM_RETENTION:-14d})"
+echo "== 대상: triagain=$APP_TARGET node=$NODE_TARGETS · 설정 $CFG · TSDB $PROM_DATA_DIR/data (보존 $RETENTION)"
 echo "   확인: curl -s http://127.0.0.1:9090/api/v1/targets (health=up, lastError 빈 값) · Grafana http://127.0.0.1:3000"
