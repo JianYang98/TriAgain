@@ -211,10 +211,12 @@ actuator(`health`·`prometheus`)는 관리 포트 8081에서만 응답하고 인
 - 외부에서의 상태 확인은 도메인 `/health`를 쓴다.
 - 운영자 IP가 바뀌면 Mac 수집이 끊긴다(fail-closed). 그때 `/32` 규칙을 고친다.
 
-- [ ] 도메인 `/health`가 200이고 `database=UP`인지 확인
-- [ ] 도메인 `/actuator/prometheus`가 200이 아닌지 확인
-- [ ] 허용 IP에서 `:8081/actuator/prometheus`가 200인지 확인
-- [ ] 허용 IP가 아닌 출발지에서 `:8081` 접속이 차단되는지 확인
+2026-11-27 운영에서 아래 4개를 확인했다.
+
+- [x] 도메인 `/health`가 200이고 `database=UP`인지 확인
+- [x] 도메인 `/actuator/prometheus`가 200이 아닌지 확인
+- [x] 허용 IP에서 `:8081/actuator/prometheus`가 200인지 확인
+- [x] 허용 IP가 아닌 출발지에서 `:8081` 접속이 차단되는지 확인
 
 ---
 
