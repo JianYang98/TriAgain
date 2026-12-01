@@ -453,6 +453,88 @@
       "id": 19
     },
     {
+      "id": 20,
+      "title": "HikariCP Connection Usage (점유 시간)",
+      "type": "timeseries",
+      "description": "커넥션을 빌린 뒤 반납할 때까지 걸린 시간입니다. 평균은 5초 창으로 계산하며, 이 창에 반납이 없으면 그려지지 않습니다. 최대는 Micrometer가 최근 구간에서 본 가장 긴 점유 시간입니다.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(hikaricp_connections_usage_seconds_sum{application=\"triagain\"}[5s])) / sum(rate(hikaricp_connections_usage_seconds_count{application=\"triagain\"}[5s]))",
+          "legendFormat": "avg",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "PBFA97CFB590B2093"
+          },
+          "interval": "1s"
+        },
+        {
+          "refId": "B",
+          "expr": "hikaricp_connections_usage_seconds_max{application=\"triagain\"}",
+          "legendFormat": "max · {{instance}} / {{pool}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "PBFA97CFB590B2093"
+          },
+          "interval": "1s"
+        }
+      ],
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 40
+      }
+    },
+    {
+      "id": 21,
+      "title": "HikariCP Connection Timeout",
+      "type": "timeseries",
+      "description": "커넥션을 제한 시간 안에 얻지 못한 횟수입니다. 누적값은 앱이 재시작되면 0부터 다시 셉니다. 1분 증가는 최근 1분 동안 늘어난 횟수입니다.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "hikaricp_connections_timeout_total{application=\"triagain\"}",
+          "legendFormat": "누적 · {{instance}} / {{pool}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "PBFA97CFB590B2093"
+          },
+          "interval": "1s"
+        },
+        {
+          "refId": "B",
+          "expr": "increase(hikaricp_connections_timeout_total{application=\"triagain\"}[1m])",
+          "legendFormat": "최근 1분 증가 · {{instance}} / {{pool}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "PBFA97CFB590B2093"
+          },
+          "interval": "1s"
+        }
+      ],
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 40
+      }
+    },
+    {
       "title": "JVM & Host Diagnostics",
       "type": "row",
       "collapsed": true,
@@ -460,7 +542,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 40
+        "y": 48
       },
       "panels": [
         {
@@ -470,7 +552,7 @@
             "h": 8,
             "w": 12,
             "x": 0,
-            "y": 41
+            "y": 49
           },
           "fieldConfig": {
             "defaults": {
@@ -507,7 +589,7 @@
             "h": 8,
             "w": 12,
             "x": 12,
-            "y": 41
+            "y": 49
           },
           "fieldConfig": {
             "defaults": {
@@ -555,7 +637,7 @@
             "h": 8,
             "w": 12,
             "x": 0,
-            "y": 49
+            "y": 57
           },
           "description": "node_exporter (I5 ◐). CPU 평균 비율. 정본은 mpstat.log·vmstat.log.",
           "fieldConfig": {
@@ -584,7 +666,7 @@
             "h": 8,
             "w": 12,
             "x": 12,
-            "y": 49
+            "y": 57
           },
           "fieldConfig": {
             "defaults": {
@@ -620,7 +702,7 @@
             "h": 8,
             "w": 12,
             "x": 0,
-            "y": 57
+            "y": 65
           },
           "description": "왼쪽 축 bytes = SwapTotal-SwapFree, 오른쪽 축 pages/s = rate(pswpin|pswpout[5s]).",
           "fieldConfig": {
@@ -682,7 +764,7 @@
             "h": 8,
             "w": 12,
             "x": 12,
-            "y": 57
+            "y": 65
           },
           "fieldConfig": {
             "defaults": {
@@ -711,7 +793,7 @@
             "h": 8,
             "w": 24,
             "x": 0,
-            "y": 65
+            "y": 73
           },
           "fieldConfig": {
             "defaults": {
