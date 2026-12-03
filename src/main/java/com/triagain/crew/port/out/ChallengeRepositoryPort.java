@@ -21,6 +21,9 @@ public interface ChallengeRepositoryPort {
 	/** 크루의 특정 상태 챌린지 목록 조회 — 크루 상세에서 멤버별 현황 표시에 사용 */
 	List<Challenge> findAllByCrewIdAndStatus(String crewId, ChallengeStatus status);
 
+	/** 상태별 챌린지 잠금 조회 — 크루 종료와 회원탈퇴 간 잠금 순서 유지 */
+	List<Challenge> findAllByCrewIdAndStatusWithLock(String crewId, ChallengeStatus status);
+
 	/** 크루 멤버별 성공 횟수 조회 — 작심삼일 성공 카운트에 사용 */
 	Map<String, Integer> countSuccessByCrewId(String crewId);
 

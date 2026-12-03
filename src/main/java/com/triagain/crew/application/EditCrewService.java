@@ -24,7 +24,7 @@ public class EditCrewService implements EditCrewUseCase {
 	public EditCrewResult editCrew(EditCrewCommand command) {
 		validateFields(command);
 
-		Crew crew = crewRepositoryPort.findById(command.crewId())
+		Crew crew = crewRepositoryPort.findByIdWithLock(command.crewId())
 				.orElseThrow(() -> new BusinessException(ErrorCode.CREW_NOT_FOUND));
 
 		CrewMember member = crew.findMemberByUserId(command.userId());

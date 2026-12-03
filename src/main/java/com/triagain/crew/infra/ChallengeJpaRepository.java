@@ -21,6 +21,10 @@ public interface ChallengeJpaRepository extends JpaRepository<ChallengeJpaEntity
 	/** 크루의 특정 상태 챌린지 목록 조회 */
 	List<ChallengeJpaEntity> findAllByCrewIdAndStatus(String crewId, ChallengeStatus status);
 
+	/** 챌린지 행 잠금 조회 — 크루 종료 트랜잭션에서 ID 순서로 잠금 획득 */
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	List<ChallengeJpaEntity> findAllByCrewIdAndStatusOrderById(String crewId, ChallengeStatus status);
+
 	/** 크루 멤버별 SUCCESS 챌린지 수 집계 */
 	@Query("SELECT c.userId, COUNT(c) FROM ChallengeJpaEntity c "
 			+ "WHERE c.crewId = :crewId AND c.status = 'SUCCESS' GROUP BY c.userId")

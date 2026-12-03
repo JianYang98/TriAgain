@@ -43,6 +43,12 @@ public interface CrewJpaRepository extends JpaRepository<CrewJpaEntity, String> 
 			@Param("currentMembers") int currentMembers,
 			@Param("version") Long version);
 
+	/** 크루 상태 전환 — 기대 상태가 일치하는 행의 상태만 갱신 */
+	@Modifying
+	@Query("UPDATE CrewJpaEntity c SET c.status = :nextStatus WHERE c.id = :id AND c.status = :expectedStatus")
+	int updateStatusIfUnchanged(@Param("id") String id,
+			@Param("expectedStatus") CrewStatus expectedStatus, @Param("nextStatus") CrewStatus nextStatus);
+
 	/** 조건부 원자적 멤버 수 증가 — current_members < max_members 조건부 +1 (전략 C·Redis worker 공용) */
 	@Modifying(clearAutomatically = true, flushAutomatically = true)
 	@Query(value = "UPDATE crews SET current_members = current_members + 1 "
