@@ -85,7 +85,8 @@
 - 준비 단계에서 fixture가 startup compensation 대상(`RECRUITING && startDate <= 오늘`, `ACTIVE && endDate < 오늘`)인지 확인한다.
   대상 fixture는 제외하고 날짜 경계도 피한다. snapshot부터 drain·최종 검증까지 대상 crew의 수정·다른 가입 전략·탈퇴·삭제·재가입·
   설정 변경·상태 scheduler·startup compensation·기타 전체 save/인원 writer를 혼합하지 않는다.
-  기존 JPA 전체 저장은 stale `current_members`를 덮어쓸 수 있으며 현재 persistence/lock 구조는 변경하지 않는다.
+  크루 활성화·종료 스케줄러는 상태만 조건부로 갱신한다. 실험 중에는 Redis와 DB 멤버십을 통제된 조건에서 비교하므로
+  다른 쓰기 경로와 상태 전환을 계속 분리한다.
 - `CREW_JOIN_WORKER_STOPPED` 로그의 `stage=claim|parse|DB|ACK`, 원인, namespace/runId와 확인 가능한 crewId로 오류 중단을 식별한다.
   해당 run 로그를 확인하면 신규 부하 요청 생성을 수동 중단하고, 이미 전송한 요청의 종료·결과를 수집한다. 결과를 모르면 불명으로 기록한다.
   Redis/DB/로그를 진단용으로 보존하며 Queue cleanup·reset이나 같은 프로세스의 worker 재시작으로 실험을 재개하지 않는다.
@@ -364,6 +365,10 @@ API 계약: [`api-spec/habit.md`](./api-spec/habit.md)
 2. 50건 단위 트랜잭션으로 처리한다.
 3. 청크 실패 시 건별 트랜잭션으로 재시도하며, 도메인 변이 작업은 fresh entity를 재조회한다.
 4. 건별 재시도도 실패하면 Dead Letter를 저장한다.
+
+크루 활성화와 종료는 후보의 ID와 기대 상태를 사용해 상태만 조건부로 갱신한다. 건별 재시도에도 같은 조건을 사용한다.
+갱신 0행은 이미 전환됐거나 삭제된 건의 정상 스킵이다. 종료는 진행 중 챌린지를 먼저 잠그고, 크루 상태가 실제로
+전환된 경우에 같은 트랜잭션에서 챌린지를 `ENDED`로 변경한다. 최종 성공한 시도의 갱신 수를 기준으로 전환과 스킵을 집계한다.
 
 | 작업 | 실행 주기 |
 |---|---|

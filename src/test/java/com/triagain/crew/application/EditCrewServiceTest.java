@@ -42,7 +42,7 @@ class EditCrewServiceTest {
 	void editName_success() {
 		// Given
 		Crew crew = recruitingCrewWithLeader("leader-1");
-		given(crewRepositoryPort.findById("CREW-1")).willReturn(Optional.of(crew));
+		given(crewRepositoryPort.findByIdWithLock("CREW-1")).willReturn(Optional.of(crew));
 		given(crewRepositoryPort.save(crew)).willReturn(crew);
 
 		EditCrewCommand command = new EditCrewCommand("leader-1", "CREW-1", "새 이름", null, null, null, null);
@@ -60,7 +60,7 @@ class EditCrewServiceTest {
 	void editMultipleFields_success() {
 		// Given
 		Crew crew = recruitingCrewWithLeader("leader-1");
-		given(crewRepositoryPort.findById("CREW-1")).willReturn(Optional.of(crew));
+		given(crewRepositoryPort.findByIdWithLock("CREW-1")).willReturn(Optional.of(crew));
 		given(crewRepositoryPort.save(crew)).willReturn(crew);
 
 		EditCrewCommand command = new EditCrewCommand("leader-1", "CREW-1", "새 이름", "새 목표", "새 인증", null, null);
@@ -117,7 +117,7 @@ class EditCrewServiceTest {
 	@DisplayName("존재하지 않는 크루를 수정하면 CREW_NOT_FOUND 예외가 발생한다")
 	void crewNotFound_throws() {
 		// Given
-		given(crewRepositoryPort.findById("CREW-999")).willReturn(Optional.empty());
+		given(crewRepositoryPort.findByIdWithLock("CREW-999")).willReturn(Optional.empty());
 		EditCrewCommand command = new EditCrewCommand("leader-1", "CREW-999", "새 이름", null, null, null, null);
 
 		// When & Then
@@ -132,7 +132,7 @@ class EditCrewServiceTest {
 	void memberCannotEdit_throws() {
 		// Given
 		Crew crew = recruitingCrewWithLeaderAndMember("leader-1", "member-1");
-		given(crewRepositoryPort.findById("CREW-1")).willReturn(Optional.of(crew));
+		given(crewRepositoryPort.findByIdWithLock("CREW-1")).willReturn(Optional.of(crew));
 
 		EditCrewCommand command = new EditCrewCommand("member-1", "CREW-1", "새 이름", null, null, null, null);
 
@@ -148,7 +148,7 @@ class EditCrewServiceTest {
 	void nonMemberCannotEdit_throws() {
 		// Given
 		Crew crew = recruitingCrewWithLeader("leader-1");
-		given(crewRepositoryPort.findById("CREW-1")).willReturn(Optional.of(crew));
+		given(crewRepositoryPort.findByIdWithLock("CREW-1")).willReturn(Optional.of(crew));
 
 		EditCrewCommand command = new EditCrewCommand("stranger", "CREW-1", "새 이름", null, null, null, null);
 

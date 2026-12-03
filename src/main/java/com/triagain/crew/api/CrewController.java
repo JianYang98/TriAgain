@@ -145,7 +145,7 @@ public class CrewController {
 		return ResponseEntity.ok(ApiResponse.ok(result));
 	}
 
-	/** 크루 수정 API — PATCH /api/crews/{crewId} */
+	/** 크루 수정 API — PATCH /crews/{crewId} */
 	@PatchMapping("/{crewId}")
 	public ResponseEntity<ApiResponse<EditCrewResult>> editCrew(
 			@AuthenticatedUser String userId,

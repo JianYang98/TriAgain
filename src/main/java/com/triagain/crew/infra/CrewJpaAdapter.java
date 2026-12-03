@@ -37,6 +37,12 @@ public class CrewJpaAdapter implements CrewRepositoryPort {
 		return crewEntity.toDomainWithMembers(members);
 	}
 
+	/** 크루 상태 전환 — 스케줄러가 읽은 인원수와 다른 속성을 저장하지 않고 상태만 갱신 */
+	@Override
+	public int updateStatusIfUnchanged(String id, CrewStatus expectedStatus, CrewStatus nextStatus) {
+		return crewJpaRepository.updateStatusIfUnchanged(id, expectedStatus, nextStatus);
+	}
+
 	/** 크루 멤버 저장 — 가입·역할 변경 시 사용 */
 	@Override
 	public CrewMember saveMember(CrewMember member) {

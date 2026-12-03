@@ -48,6 +48,14 @@ public class ChallengeJpaAdapter implements ChallengeRepositoryPort {
 				.toList();
 	}
 
+	/** 상태별 챌린지 잠금 조회 — 크루 상태를 갱신하기 전에 잠금 획득 */
+	@Override
+	public List<Challenge> findAllByCrewIdAndStatusWithLock(String crewId, ChallengeStatus status) {
+		return challengeJpaRepository.findAllByCrewIdAndStatusOrderById(crewId, status).stream()
+				.map(ChallengeJpaEntity::toDomain)
+				.toList();
+	}
+
 	/** 마감 초과 + 미인증 챌린지 조회 — 실패 판정 스케줄러에서 사용 */
 	@Override
 	public List<Challenge> findExpiredWithoutVerification() {

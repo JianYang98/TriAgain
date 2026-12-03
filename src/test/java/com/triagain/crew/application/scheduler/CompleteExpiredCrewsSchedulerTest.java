@@ -14,7 +14,6 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.Collections;
 import java.util.List;
-import java.util.Optional;
 import java.util.function.Consumer;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -83,8 +82,8 @@ class CompleteExpiredCrewsSchedulerTest {
 		scheduler.completeExpiredCrews();
 
 		// Then
-		verify(crewRepositoryPort, never()).save(any());
-		verify(challengeRepositoryPort, never()).findAllByCrewIdAndStatus(any(), any());
+		verify(crewRepositoryPort, never()).updateStatusIfUnchanged(any(), any(), any());
+		verify(challengeRepositoryPort, never()).findAllByCrewIdAndStatusWithLock(any(), any());
 	}
 
 	@Test
@@ -102,10 +101,11 @@ class CompleteExpiredCrewsSchedulerTest {
 
 		given(crewRepositoryPort.findActiveCrewsEndedBefore(any(LocalDate.class)))
 				.willReturn(List.of(crew));
-		given(challengeRepositoryPort.findAllByCrewIdAndStatus("crew-1", ChallengeStatus.IN_PROGRESS))
+		given(challengeRepositoryPort.findAllByCrewIdAndStatusWithLock("crew-1", ChallengeStatus.IN_PROGRESS))
 				.willReturn(List.of(remaining1, remaining2));
 		given(challengeRepositoryPort.save(any())).willAnswer(inv -> inv.getArgument(0));
-		given(crewRepositoryPort.save(any())).willAnswer(inv -> inv.getArgument(0));
+		given(crewRepositoryPort.updateStatusIfUnchanged("crew-1", CrewStatus.ACTIVE, CrewStatus.COMPLETED))
+				.willReturn(1);
 
 		// When
 		scheduler.completeExpiredCrews();
@@ -113,10 +113,9 @@ class CompleteExpiredCrewsSchedulerTest {
 		// Then — 챌린지 2건 ENDED + 크루 COMPLETED
 		assertThat(remaining1.getStatus()).isEqualTo(ChallengeStatus.ENDED);
 		assertThat(remaining2.getStatus()).isEqualTo(ChallengeStatus.ENDED);
-		assertThat(crew.getStatus()).isEqualTo(CrewStatus.COMPLETED);
 
 		verify(challengeRepositoryPort, times(2)).save(any());
-		verify(crewRepositoryPort).save(crew);
+		verify(crewRepositoryPort).updateStatusIfUnchanged("crew-1", CrewStatus.ACTIVE, CrewStatus.COMPLETED);
 	}
 
 	@Test
@@ -127,48 +126,58 @@ class CompleteExpiredCrewsSchedulerTest {
 
 		given(crewRepositoryPort.findActiveCrewsEndedBefore(any(LocalDate.class)))
 				.willReturn(List.of(crew));
-		given(challengeRepositoryPort.findAllByCrewIdAndStatus("crew-1", ChallengeStatus.IN_PROGRESS))
+		given(challengeRepositoryPort.findAllByCrewIdAndStatusWithLock("crew-1", ChallengeStatus.IN_PROGRESS))
 				.willReturn(Collections.emptyList());
-		given(crewRepositoryPort.save(any())).willAnswer(inv -> inv.getArgument(0));
+		given(crewRepositoryPort.updateStatusIfUnchanged("crew-1", CrewStatus.ACTIVE, CrewStatus.COMPLETED))
+				.willReturn(1);
 
 		// When
 		scheduler.completeExpiredCrews();
 
 		// Then — 챌린지 save 없음, 크루만 COMPLETED
-		assertThat(crew.getStatus()).isEqualTo(CrewStatus.COMPLETED);
 		verify(challengeRepositoryPort, never()).save(any());
-		verify(crewRepositoryPort).save(crew);
+		verify(crewRepositoryPort).updateStatusIfUnchanged("crew-1", CrewStatus.ACTIVE, CrewStatus.COMPLETED);
 	}
 
 	@Test
-	@DisplayName("1건 실패해도 나머지 크루는 정상 처리되고 Dead Letter가 기록된다")
-	void oneFailure_doesNotAffectOthers_andDeadLetterSaved() {
+	@DisplayName("크루 상태 갱신이 0행이면 진행 중 챌린지를 저장하지 않는다")
+	void skippedCrew_leavesChallengesUntouched() {
+		// Given
+		Crew crew = activeCrew("crew-1", LocalDate.of(2026, 2, 1), LocalDate.of(2026, 2, 28));
+		Challenge remaining = Challenge.of("CHAL-1", "user-1", "crew-1", 1, 3, 1,
+				ChallengeStatus.IN_PROGRESS, LocalDate.of(2026, 2, 27),
+				LocalDateTime.of(2026, 3, 2, 23, 59, 59), LocalDateTime.now());
+		given(crewRepositoryPort.findActiveCrewsEndedBefore(any(LocalDate.class))).willReturn(List.of(crew));
+		given(challengeRepositoryPort.findAllByCrewIdAndStatusWithLock("crew-1", ChallengeStatus.IN_PROGRESS))
+				.willReturn(List.of(remaining));
+
+		// When
+		scheduler.completeExpiredCrews();
+
+		// Then
+		assertThat(remaining.getStatus()).isEqualTo(ChallengeStatus.IN_PROGRESS);
+		verify(challengeRepositoryPort, never()).save(any());
+		verify(deadLetterRepositoryPort, never()).save(any());
+	}
+
+	@Test
+	@DisplayName("잠금 조회가 최종 실패한 크루만 DeadLetter에 기록된다")
+	void lockFailure_retriesOtherCrew() {
 		// Given
 		Crew crew1 = activeCrew("crew-1", LocalDate.of(2026, 2, 1), LocalDate.of(2026, 2, 28));
 		Crew crew2 = activeCrew("crew-2", LocalDate.of(2026, 2, 1), LocalDate.of(2026, 2, 28));
-		Crew freshCrew1 = activeCrew("crew-1", LocalDate.of(2026, 2, 1), LocalDate.of(2026, 2, 28));
-		Crew freshCrew2 = activeCrew("crew-2", LocalDate.of(2026, 2, 1), LocalDate.of(2026, 2, 28));
+		given(crewRepositoryPort.findActiveCrewsEndedBefore(any(LocalDate.class))).willReturn(List.of(crew1, crew2));
+		given(challengeRepositoryPort.findAllByCrewIdAndStatusWithLock("crew-1", ChallengeStatus.IN_PROGRESS))
+				.willThrow(new IllegalStateException("DB error"));
+		given(crewRepositoryPort.updateStatusIfUnchanged("crew-2", CrewStatus.ACTIVE, CrewStatus.COMPLETED))
+				.willReturn(1);
 
-		given(crewRepositoryPort.findActiveCrewsEndedBefore(any(LocalDate.class)))
-				.willReturn(List.of(crew1, crew2));
-		given(crewRepositoryPort.findById("crew-1")).willReturn(Optional.of(freshCrew1));
-		given(crewRepositoryPort.findById("crew-2")).willReturn(Optional.of(freshCrew2));
-		given(challengeRepositoryPort.findAllByCrewIdAndStatus("crew-1", ChallengeStatus.IN_PROGRESS))
-				.willThrow(new RuntimeException("DB error"));
-		given(challengeRepositoryPort.findAllByCrewIdAndStatus("crew-2", ChallengeStatus.IN_PROGRESS))
-				.willReturn(Collections.emptyList());
-		given(crewRepositoryPort.save(any())).willAnswer(inv -> inv.getArgument(0));
+		// When
+		assertThatCode(() -> scheduler.completeExpiredCrews()).doesNotThrowAnyException();
 
-		// When & Then — 예외 전파 없음
-		assertThatCode(() -> scheduler.completeExpiredCrews())
-				.doesNotThrowAnyException();
-
-		// crew-2는 rehydrate 후 정상 처리
-		assertThat(freshCrew2.getStatus()).isEqualTo(CrewStatus.COMPLETED);
-		verify(crewRepositoryPort, times(1)).save(any());
-
-		// crew-1은 DB 조회 자체가 실패하므로 Dead Letter에 기록
-		verify(deadLetterRepositoryPort, times(1)).save(any());
+		// Then
+		verify(crewRepositoryPort).updateStatusIfUnchanged("crew-2", CrewStatus.ACTIVE, CrewStatus.COMPLETED);
+		verify(deadLetterRepositoryPort).save(any());
 	}
 
 	// --- 헬퍼 메서드 ---

@@ -1,7 +1,9 @@
 package com.triagain.crew.application.scheduler;
 
 import java.time.LocalDate;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -15,6 +17,7 @@ import com.triagain.common.scheduler.FailedItem;
 import com.triagain.crew.domain.model.Challenge;
 import com.triagain.crew.domain.model.Crew;
 import com.triagain.crew.domain.vo.ChallengeStatus;
+import com.triagain.crew.domain.vo.CrewStatus;
 import com.triagain.crew.port.out.ChallengeRepositoryPort;
 import com.triagain.crew.port.out.CrewRepositoryPort;
 
@@ -48,31 +51,40 @@ public class CompleteExpiredCrewsScheduler {
 		processCrews(expiredCrews);
 	}
 
-	private void processCrews(List<Crew> expiredCrews) {
-		if (expiredCrews.isEmpty()) {
+	private void processCrews(List<Crew> crews) {
+		if (crews.isEmpty()) {
 			return;
 		}
 
-		ChunkProcessingResult<Crew> result = chunkProcessor.execute(expiredCrews, CHUNK_SIZE, crew -> {
-			List<Challenge> remaining = challengeRepositoryPort
-					.findAllByCrewIdAndStatus(crew.getId(), ChallengeStatus.IN_PROGRESS);
-			for (Challenge challenge : remaining) {
-				challenge.end();
-				challengeRepositoryPort.save(challenge);
-			}
-			crew.complete();
-			crewRepositoryPort.save(crew);
-		}, stale -> crewRepositoryPort.findById(stale.getId()).orElseThrow());
+		List<String> crewIds = crews.stream().map(Crew::getId).toList();
+		Map<String, Boolean> transitioned = new HashMap<>();
+		ChunkProcessingResult<String> result = chunkProcessor.execute(crewIds, CHUNK_SIZE, id ->
+				transitioned.put(id, completeCrew(id)));
 
-		for (FailedItem<Crew> failed : result.failedItems()) {
+		for (FailedItem<String> failed : result.failedItems()) {
 			deadLetterRepositoryPort.save(DeadLetter.of(
 					DeadLetterTaskType.CREW_COMPLETE,
-					failed.item().getId(),
+					failed.item(),
 					failed.errorMessage()
 			));
 		}
 
-		log.info("크루 종료 처리: 전체 {}건, 성공 {}건, 실패 {}건",
-				expiredCrews.size(), result.successCount(), result.failedCount());
+		long success = result.successItems().stream().filter(id -> Boolean.TRUE.equals(transitioned.get(id))).count();
+		log.info("크루 종료 처리: 전체 {}건, 성공 {}건, 스킵 {}건, 실패 {}건",
+				crews.size(), success, result.successCount() - success, result.failedCount());
+	}
+
+	private boolean completeCrew(String crewId) {
+		// 회원탈퇴와 같이 챌린지 행을 먼저 잠근다.
+		List<Challenge> remaining = challengeRepositoryPort
+				.findAllByCrewIdAndStatusWithLock(crewId, ChallengeStatus.IN_PROGRESS);
+		if (crewRepositoryPort.updateStatusIfUnchanged(crewId, CrewStatus.ACTIVE, CrewStatus.COMPLETED) == 0) {
+			return false;
+		}
+		for (Challenge challenge : remaining) {
+			challenge.end();
+			challengeRepositoryPort.save(challenge);
+		}
+		return true;
 	}
 }
