@@ -38,7 +38,7 @@ com.triagain.verification
 - 비즈니스 로직 금지, 요청값 검증(@Valid) + UseCase 위임만 수행한다
 - 모든 응답은 공통 응답 DTO로 래핑한다
 - Request/Response DTO는 여기서 정의한다
-- `/internal/**` 경로는 외부 접근 차단 (Spring Security 설정)
+- `/internal/**`는 JWT가 아니라 `X-Internal-Api-Key`(`InternalApiKeyFilter`)로 보호한다. 운영에서만 등록되며 네트워크 차단이 아니다
 
 **UseCase (port/in/)**
 - 하나의 유스케이스는 하나의 비즈니스 행위를 표현한다

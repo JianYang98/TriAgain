@@ -54,7 +54,7 @@ You are a documentation sync reviewer who ensures TriAgain's spec documents accu
 **참고 — Internal API (`api/internal/`):**
 Lambda 전용 엔드포인트는 별도로 체크한다:
 - Lambda → `PUT /internal/upload-sessions/complete?imageKey=...` 가 api-spec.md에 기술되어 있는지
-- SecurityConfig에서 `/internal/**` 외부 접근 차단 설정이 유지되는지
+- `/internal/**`가 `permitAll`이고, prod `SecurityConfig`에 `InternalApiKeyFilter`가 등록돼 있는지 (dev 미등록은 의도)
 - Internal Controller 변경 시 api-spec.md 내부 API 섹션도 업데이트됐는지
 
 ---
