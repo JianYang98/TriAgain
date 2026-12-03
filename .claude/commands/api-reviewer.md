@@ -431,7 +431,7 @@ public ResponseEntity<Void> complete(@RequestParam String imageKey) {
 **해결 패턴:**
 ```java
 // Good: @AuthenticatedUser로 본인 확인
-@DeleteMapping("/crews/{crewId}/members")
+@DeleteMapping("/crews/{crewId}/members/me")
 public ResponseEntity<ApiResponse<Void>> leave(
         @AuthenticatedUser String userId,  // 본인만 탈퇴 가능
         @PathVariable String crewId) {

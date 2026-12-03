@@ -135,7 +135,7 @@
 
 | 항목 | 규칙 |
 |------|------|
-| 경로 | 복수형 명사 (`/api/crews`, `/api/challenges`) |
+| 경로 | 복수형 명사 (`/crews`, `/verifications`) |
 | Method | CRUD 매핑: POST(생성), GET(조회), PATCH(수정), DELETE(삭제) |
 | 필드명 | camelCase, api-spec.md 기준 |
 
