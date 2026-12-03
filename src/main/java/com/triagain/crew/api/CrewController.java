@@ -63,7 +63,7 @@ public class CrewController {
 	private final SearchCrewsUseCase searchCrewsUseCase;
 	private final JoinCrewUseCase joinCrewUseCase;
 
-	/** 크루 생성 API — POST /api/crews */
+	/** 크루 생성 API — POST /crews */
 	@PostMapping
 	public ResponseEntity<ApiResponse<CreateCrewResult>> createCrew(
 			@AuthenticatedUser String userId,
@@ -90,7 +90,7 @@ public class CrewController {
 		return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok(result));
 	}
 
-	/** 초대코드로 크루 참여 API — POST /api/crews/join */
+	/** 초대코드로 크루 참여 API — POST /crews/join */
 	@PostMapping("/join")
 	public ResponseEntity<ApiResponse<JoinByInviteCodeResult>> joinByInviteCode(
 			@AuthenticatedUser String userId,
@@ -103,7 +103,7 @@ public class CrewController {
 		return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok(result));
 	}
 
-	/** 내 크루 목록 조회 API — GET /api/crews */
+	/** 내 크루 목록 조회 API — GET /crews */
 	@GetMapping
 	public ResponseEntity<ApiResponse<List<CrewSummaryResult>>> getMyCrews(
 			@AuthenticatedUser String userId
@@ -113,7 +113,7 @@ public class CrewController {
 		return ResponseEntity.ok(ApiResponse.ok(result));
 	}
 
-	/** 초대코드로 크루 미리보기 API — GET /api/crews/invite/{inviteCode} */
+	/** 초대코드로 크루 미리보기 API — GET /crews/invite/{inviteCode} */
 	@GetMapping("/invite/{inviteCode}")
 	public ResponseEntity<ApiResponse<CrewInvitePreviewResult>> getCrewByInviteCode(
 			@AuthenticatedUser String userId,
@@ -124,7 +124,7 @@ public class CrewController {
 		return ResponseEntity.ok(ApiResponse.ok(result));
 	}
 
-	/** 공개 크루 미리보기 API — GET /api/crews/{crewId}/preview */
+	/** 공개 크루 미리보기 API — GET /crews/{crewId}/preview */
 	@GetMapping("/{crewId}/preview")
 	public ResponseEntity<ApiResponse<CrewInvitePreviewResult>> getCrewPreview(
 			@AuthenticatedUser String userId,
@@ -134,7 +134,7 @@ public class CrewController {
 		return ResponseEntity.ok(ApiResponse.ok(result));
 	}
 
-	/** 크루 상세 조회 API — GET /api/crews/{crewId} */
+	/** 크루 상세 조회 API — GET /crews/{crewId} */
 	@GetMapping("/{crewId}")
 	public ResponseEntity<ApiResponse<CrewDetailResult>> getCrew(
 			@AuthenticatedUser String userId,
@@ -162,7 +162,7 @@ public class CrewController {
 		return ResponseEntity.ok(ApiResponse.ok(result));
 	}
 
-	/** 크루 검색 API — GET /api/crews/search (permitAll) */
+	/** 크루 검색 API — GET /crews/search (permitAll) */
 	@GetMapping("/search")
 	public ResponseEntity<ApiResponse<SearchCrewsResult>> searchCrews(
 			@RequestParam(required = false) String keyword,
@@ -176,7 +176,7 @@ public class CrewController {
 		return ResponseEntity.ok(ApiResponse.ok(result));
 	}
 
-	/** 공개 크루 직접 가입 API — POST /api/crews/{crewId}/join */
+	/** 공개 크루 직접 가입 API — POST /crews/{crewId}/join */
 	@PostMapping("/{crewId}/join")
 	public ResponseEntity<ApiResponse<JoinCrewResult>> joinCrew(
 			@AuthenticatedUser String userId,
@@ -187,7 +187,7 @@ public class CrewController {
 		return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok(result));
 	}
 
-	/** 크루 삭제 API — DELETE /api/crews/{crewId} */
+	/** 크루 삭제 API — DELETE /crews/{crewId} */
 	@DeleteMapping("/{crewId}")
 	public ResponseEntity<Void> deleteCrew(
 			@AuthenticatedUser String userId,
@@ -198,7 +198,7 @@ public class CrewController {
 		return ResponseEntity.noContent().build();
 	}
 
-	/** 크루 탈퇴 API — DELETE /api/crews/{crewId}/members/me */
+	/** 크루 탈퇴 API — DELETE /crews/{crewId}/members/me */
 	@DeleteMapping("/{crewId}/members/me")
 	public ResponseEntity<Void> leaveCrew(
 			@AuthenticatedUser String userId,

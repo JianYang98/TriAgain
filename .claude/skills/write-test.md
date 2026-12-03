@@ -24,7 +24,7 @@
 |-----------|------|----------|
 | 엔티티 필드 추가/수정 | Crew에 `verificationContent` 추가 | 넓음: Entity → DTO → API → Cucumber 스텝 → E2E |
 | 비즈니스 규칙 변경 | Grace Period 로직 수정 | 중간: 도메인 단위테스트 → Cucumber 시나리오 |
-| API 엔드포인트 추가 | `PATCH /api/crews/{id}` 신규 | 중간: 새 테스트 필요 + TestAdapter 추가 |
+| API 엔드포인트 추가 | `PATCH /crews/{crewId}` 신규 | 중간: 새 테스트 필요 + TestAdapter 추가 |
 | API 응답 구조 변경 | CrewResponse에 필드 추가 | 넓음: Cucumber assertion → E2E 검증 |
 | 내부 리팩토링 | 서비스 메서드 분리 | 좁음: 해당 단위테스트만 |
 | 상태 전이 변경 | Challenge 상태 머신 수정 | 넓음: 도메인 테스트 → Cucumber → E2E |
