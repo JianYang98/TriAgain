@@ -40,6 +40,16 @@
 | `deadlineTime` | string(time) | 아니요 | 일일 인증 마감 시각 |
 | `category` | string | 예 | `EXERCISE`, `STUDY`, `LIFESTYLE`, `SELF_DEV`, `ETC`; 과거 데이터는 null 가능 |
 | `visibility` | string | 아니요 | `PUBLIC`, `PRIVATE` |
+| `joinStatus` | string | 아니요 | `OPEN`, `CLOSED`. 크루가 새 멤버를 받는 상태 |
+
+`joinStatus`는 크루 상세, 공개 미리보기, 초대코드 미리보기, 검색 응답과
+`PATCH /crews/{crewId}/join-status` 응답에만 있다. 내 크루 목록·생성·수정 응답에는 없다.
+
+- `OPEN`: 새 멤버를 받는다. 크루를 만들 때와 크루장이 다시 열 때 이 값이다.
+- `CLOSED`: 새 멤버를 받지 않는다. 크루장이 닫을 때와 마지막 자리가 찰 때 이 값이다.
+  꽉 찬 뒤 누가 나가도 크루장이 열기 전까지 유지된다.
+- `OPEN`이어도 단계·기한 때문에 가입하지 못할 수 있다. 지금 가입할 수 있는지는 미리보기의
+  `joinable`·`joinBlockedReason`이 알려 주며, 상세·검색에는 그 계산값을 넣지 않는다.
 
 ### 2.2 목록 모델 `CrewSummaryResult`
 
@@ -169,6 +179,7 @@
 | 400 | CR024 | 크루 기간은 최소 7일 이상이어야 합니다. |
 | 400 | CR025 | 진행 중인 크루는 챌린지를 시작하지 않은 멤버만 탈퇴할 수 있습니다. |
 | 400 | CR026 | 인증을 시작한 크루는 삭제할 수 없습니다. |
+| 409 | CR027 | 지금은 참여할 수 없는 크루입니다. |
 
 ## 3. 조회
 
@@ -247,6 +258,7 @@
     "deadlineTime": "23:59:59",
     "category": "EXERCISE",
     "visibility": "PUBLIC",
+    "joinStatus": "OPEN",
     "members": [
       {
         "userId": "user_001",
@@ -304,6 +316,7 @@
   "createdAt": "2026-03-01T10:00:00",
   "category": "EXERCISE",
   "visibility": "PUBLIC",
+  "joinStatus": "OPEN",
   "members": [
     {
       "userId": "user_001",
@@ -328,6 +341,10 @@
 | `CREW_FULL` | 정원 도달 |
 | `LATE_JOIN_NOT_ALLOWED` | `ACTIVE`이고 중간 가입을 허용하지 않음 |
 | `CREW_JOIN_DEADLINE_PASSED` | 오늘이 `endDate - 3일`보다 늦음 |
+| `JOIN_CLOSED` | `joinStatus`가 `CLOSED` |
+
+`JOIN_CLOSED`는 자리가 남은 크루에만 나온다. 꽉 찬 크루는 `CREW_FULL`이 먼저다.
+기한이 지난 크루는 닫혀 있어도 `CREW_JOIN_DEADLINE_PASSED`다.
 
 | API | HTTP | 코드 | 조건 |
 |---|---|---|---|
@@ -354,6 +371,7 @@
 - `ACTIVE`, `allowLateJoin=true`, `endDate >= 오늘 + crew.search.min-remaining-days`
 
 기본 `crew.search.min-remaining-days`는 코드의 `@Value` 기준 `6`이며, 결과는 `createdAt DESC`다.
+가입 상태가 `CLOSED`인 크루도 결과에 포함하며, 응답의 `joinStatus`로 구분한다.
 
 잘못된 `category`, `page`, `size` query parameter 바인딩은 `400 C001`이다.
 
@@ -375,6 +393,7 @@
         "currentMembers": 3,
         "maxMembers": 5,
         "status": "RECRUITING",
+        "joinStatus": "OPEN",
         "startDate": "2026-03-10",
         "endDate": "2026-03-24",
         "createdAt": "2026-03-01T10:00:00"
@@ -579,6 +598,52 @@
 | 404 | CR001 | 크루 없음 |
 | 404 | CR021 | 요청자가 크루 멤버가 아님 |
 
+### PATCH /crews/{crewId}/join-status
+
+`LEADER`가 크루의 가입 상태를 열거나 닫는다. 닫으면 새 멤버를 받지 않고, 열면 다시 받는다.
+
+**Request**
+
+```json
+{ "joinStatus": "CLOSED" }
+```
+
+| 필드 | 필수 | 규칙 |
+|---|---|---|
+| `joinStatus` | 예 | `OPEN`, `CLOSED` |
+
+본문의 모르는 필드는 무시한다. 계약은 문자열 `"OPEN"`·`"CLOSED"`다. JSON 숫자 `0`·`1`과 문자열
+`"0"`·`"1"`은 서버가 enum 순서(`OPEN`, `CLOSED`)로 바꿔 받으며 막지 않는다(2026-12-04 결정, 다른 enum 본문
+필드와 같은 방식). 범위 밖 숫자(`2`, `"2"`)는 enum으로 바꿀 수 없어 `400 C001`이다.
+
+**성공: `200 OK`**
+
+```json
+{
+  "success": true,
+  "data": { "crewId": "crew_123", "joinStatus": "CLOSED" },
+  "error": null
+}
+```
+
+- 이미 같은 값이어도 조건을 만족하면 `200`이다.
+- `crewId`는 생성·수정 결과와 같은 이름이다.
+
+아래 순서로 검사한다.
+
+| HTTP | 코드 | 조건 |
+|---|---|---|
+| 400 | C001 | `joinStatus` 누락·`null`, enum으로 바꿀 수 없는 값(오타, 범위 밖 숫자), JSON 형식 오류, 본문 없음 |
+| 404 | CR001 | 크루 없음 |
+| 404 | CR021 | 요청자가 크루 멤버가 아님 |
+| 403 | CR009 | 요청자가 `LEADER`가 아님 |
+| 400 | CR003 | 가입할 수 있는 단계가 아님 (`RECRUITING`, 또는 `ACTIVE` + `allowLateJoin`이 아님) |
+| 400 | CR008 | 가입 기한이 지남 |
+| 409 | CR002 | 정원이 다 참 |
+
+- CR001 → CR021 → CR009는 `PATCH /crews/{crewId}`와 같은 순서다.
+- 비멤버 에러는 API마다 다르다. 상세 조회는 CR009(403)이고, 수정·삭제·나가기와 이 API는 CR021(404)이다.
+
 ## 5. 가입
 
 ### POST /crews/join
@@ -607,6 +672,7 @@
 
 가입 가능 상태는 `RECRUITING`, 또는 `ACTIVE && allowLateJoin=true`다.
 오늘이 `endDate - 3일`보다 늦으면 가입할 수 없다.
+가입 상태(`joinStatus`)가 `CLOSED`이고 자리가 남아 있으면 가입할 수 없다. 꽉 찬 크루는 `CLOSED`여도 `CR002`다.
 
 | API | HTTP | 코드 | 조건 |
 |---|---|---|---|
@@ -614,16 +680,36 @@
 | 초대코드 | 404 | CR006 | 유효한 초대코드가 아님 |
 | 공개 가입 | 400 | CR022 | `PRIVATE` 크루 |
 | 공개 가입 | 404 | CR001 | 크루 없음 |
+| 공통 | 404 | CR001 | `CONDITIONAL`에서 UPDATE가 0행이고 다시 읽을 때 크루가 없음 (그사이 삭제) |
 | 공통 | 400 | CR003 | 가입 가능한 상태가 아님 |
 | 공통 | 400 | CR008 | 참여 마감 기한 경과 |
-| 공통 | 409 | CR002 | 정원 도달 |
+| 공통 | 409 | CR027 | 가입 상태가 `CLOSED`이고 자리가 남아 있음 |
+| 공통 | 409 | CR002 | 정원 도달. 닫혀 있어도 꽉 찼으면 CR002 |
 | 공통 | 409 | CR004 | 이미 가입함 |
-| 공통 | 409 | CR023 | `OPTIMISTIC` 전략에서 설정된 재시도를 모두 소진함 |
+| 공통 | 409 | CR023 | `OPTIMISTIC` 전략에서 설정된 재시도를 모두 소진함, 또는 `CONDITIONAL`에서 UPDATE가 0행인데 다시 읽은 크루에 막힌 이유가 없음 (그사이 크루장이 다시 엶) |
 
-현재 기본 `triagain.crew.lock-strategy`는 `CONDITIONAL`이다. 공개 직접 가입은 상태·마감·중복 검사를 통과한 뒤 조회한 `current_members`가 정원에 도달했으면 쓰기 전에 `409 CR002`를 반환한다. 조회 당시 자리가 있어도 DB 갱신 시점에 만원이면 같은 오류를 반환한다. 초대코드 가입은 DB 갱신 시점에 정원을 판정한다. 두 경로 모두
-`current_members < max_members` 조건부 원자적 UPDATE로 정원을 지키고,
-`(crew_id, user_id)` 유니크 제약 위반을 `CR004`로 변환한다. 별도 Idempotency-Key나
-응답 캐시는 사용하지 않는다. `CR023`은 설정을 `OPTIMISTIC`으로 바꿨을 때만 발생 가능한 계약이다.
+에러가 겹치면 단계(CR003) → 기한(CR008) → 가입 상태(CR027) → 중복(CR004) → 정원(CR002) 순으로 판정한다.
+다만 `PESSIMISTIC`·`OPTIMISTIC`은 정원(CR002)을 맨 먼저 본다.
+
+현재 기본 `triagain.crew.lock-strategy`는 `CONDITIONAL`이다. 공개 직접 가입은 단계·기한·가입 상태·중복 검사를 통과한 뒤 조회한 `current_members`가 정원에 도달했으면 쓰기 전에 `409 CR002`를 반환한다. 초대코드 가입은 DB 갱신 시점에 정원을 판정한다. 두 경로 모두
+`current_members < max_members`, `join_status = 'OPEN'`, 가입 가능 단계를 조건으로 하는 원자적 UPDATE로 정원·가입 상태·단계를 지키고,
+이번 가입으로 정원이 차면 같은 UPDATE가 가입 상태를 `CLOSED`로 바꾼다.
+`(crew_id, user_id)` 유니크 제약 위반은 `CR004`로 변환한다. 별도 Idempotency-Key나
+응답 캐시는 사용하지 않는다.
+
+UPDATE가 0행이면(조회 당시 자리가 있어도 그사이 닫히거나 찼거나 단계가 바뀐 경우) 크루를 다시 읽어 아래 순서로 거절한다.
+
+| 다시 읽은 크루 | HTTP | 코드 |
+|---|---|---|
+| 없음 (그사이 삭제) | 404 | CR001 |
+| 가입 단계가 아님 | 400 | CR003 |
+| 가입 기한이 지남 | 400 | CR008 |
+| `CLOSED`이고 자리가 있음 | 409 | CR027 |
+| 꽉 참 | 409 | CR002 |
+| 어느 것도 아님 (그사이 크루장이 다시 엶) | 409 | CR023 |
+
+초대코드 가입의 첫 조회(초대코드로 크루 찾기)가 실패하면 지금처럼 `404 CR006`이다.
+`CR023`은 `OPTIMISTIC` 재시도 소진, 또는 위 표의 마지막 줄에서 발생한다.
 
 #### `REDIS_ASYNC` (로컬 실험 전용, 운영 비활성)
 
@@ -638,10 +724,13 @@
 
 | 조건 | HTTP | 코드 |
 |---|---|---|
-| 크루 없음 / PRIVATE / 가입 불가 상태 / 마감 경과 | 404 / 400 / 400 / 400 | CR001 / CR022 / CR003 / CR008 (Redis 호출 전) |
+| 크루 없음 / PRIVATE / 가입 불가 단계 / 기한 경과 / 닫힌 크루(자리가 남은 경우) | 404 / 400 / 400 / 400 / 409 | CR001 / CR022 / CR003 / CR008 / CR027 (Redis 호출 전) |
 | Redis에 이미 멤버 | 409 | CR004 (정원보다 먼저 판정) |
 | Redis 정원 도달 | 409 | CR002 |
 | 크루 Redis 상태 미준비·불일치, 연결 실패·timeout·스크립트 오류 | 500 | C002 |
+
+CR027은 자리가 남은 `CLOSED`일 때만 Redis 호출 전 검사에서 나온다. DB에서 이미 만석인 `CLOSED`는 이 검사를 통과하고
+Redis가 정원으로 판정한다(Redis가 정상이면 CR002).
 
 - 기존 DB 전략으로 fallback하지 않는다. 500이나 응답 유실은 "가입 안 됨"의 증거가 아니다 —
   Redis에 이미 승인됐을 수 있고, 이때 재요청은 `CR004`다(첫 응답을 재생하지 않는다).
@@ -717,7 +806,7 @@
   상세 규칙은 [비즈니스 규칙](../biz-logic.md)의 startup recovery 절이 정본이다.
 - 공개 가입의 요청·응답·인증·201·ErrorCode는 그대로다. **201 = Redis 승인 + pending 등록**이며
   recovery 완료·DB persistence·ACK 완료를 뜻하지 않는다.
-- recovery 진행 중·실패·결과 불명 어느 상태도 admission 차단 조건이 아니다. 기존 인증·크루 조회·PUBLIC·상태/마감 검증과
+- recovery 진행 중·실패·결과 불명 어느 상태도 admission 차단 조건이 아니다. 기존 인증·크루 조회·PUBLIC·단계/기한/가입 상태 검증과
   Redis 중복/정원 판정을 통과하면 승인된다. Redis 자체 장애·pending 손상은 기존대로 `500 / C002`일 수 있다.
 - recovery가 실패하면 그 프로세스의 worker는 시작하지 않는다. 다음 재기동에서 recovery가 성공하고 해당 작업의 DB 반영이 commit될 때까지
   DB 기반 조회는 신규 사용자를 비멤버·이전 인원으로 볼 수 있다. 지연 상한·polling·Retry-After·새 ErrorCode는 없다.

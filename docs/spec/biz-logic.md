@@ -43,14 +43,55 @@
 - `RECRUITING`은 가입할 수 있다.
 - `ACTIVE`는 `allowLateJoin=true`일 때만 가입할 수 있다.
 - 오늘이 `endDate - 3일`보다 늦으면 가입할 수 없다.
+- 가입 상태(`join_status`)가 `CLOSED`이고 자리가 남아 있으면 가입할 수 없다(CR027). 꽉 찬 크루는 `CLOSED`여도 CR002다.
 - 정원이 차거나 이미 가입한 사용자는 거부한다.
 - 가입 역할은 MEMBER다.
 
+가입 상태(`crews.join_status`)는 `OPEN` 또는 `CLOSED`다.
+
+| 바뀜 | 언제 |
+|---|---|
+| `OPEN` → `CLOSED` | 크루장이 닫음 |
+| `OPEN` → `CLOSED` | 가입으로 마지막 자리가 참 |
+| `CLOSED` → `OPEN` | 크루장이 엶 |
+| 바뀌지 않음 | 크루 나가기, 회원 탈퇴, 크루 시작·종료, 크루장 교체, 크루 정보 수정, 가입 기한 경과 |
+
+- 새 크루는 `OPEN`이다. 가입 상태 컬럼을 추가할 때 이미 꽉 찬 크루는 `CLOSED`, 나머지는 `OPEN`으로 채웠다.
+- 가입 상태는 크루장 요청과 꽉 찬 가입으로만 바뀐다. 크루 행 전체를 저장하는 경로가 덮어쓰지 못한다.
+- 닫힌 크루에서 나간 사람도 신규 가입과 같은 조건을 본다. 크루장이 열기 전에는 다시 가입할 수 없다.
+
+가입 조건은 아래 순서로 검사하고, 처음 걸린 조건의 에러를 반환한다. 기본 전략 `CONDITIONAL`의 순서이며, 다른 전략의 순서는 아래 전략별 순서를 따른다.
+
+| # | 조건 | 안 맞으면 | 검사하는 곳 |
+|---|---|---|---|
+| 1 | (공개 직접 가입만) 공개 크루 | CR022 | 서비스 |
+| 2 | 단계: `RECRUITING`, 또는 `ACTIVE`이면서 `allowLateJoin=true` | CR003 | `Crew.validateJoinable()` |
+| 3 | 가입 기한: 오늘 ≤ `endDate - 3일` | CR008 | `Crew.validateJoinable()` |
+| 4 | 가입 상태: `CLOSED`이면서 자리가 남아 있으면 거절 | CR027 | `Crew.validateJoinable()` |
+| 5 | 아직 멤버가 아님 | CR004 | `Crew` 가입 메서드 |
+| 6 | 자리가 있음: `currentMembers < maxMembers` | CR002 | `Crew` 가입 메서드 + DB UPDATE 조건 |
+
+- 4번은 자리가 남아 있을 때만 걸린다. 꽉 찬 크루는 항상 `CLOSED`이므로, `CLOSED`만 보고 CR027을 주면 꽉 찬 크루의 CR002가 바뀐다.
+- 기한(3번)이 가입 상태(4번)보다 먼저다. 기한이 지난 크루는 다시 열어도 가입할 수 없으므로, 닫혀 있고 기한도 지난 크루는 CR008이다.
+- 닫혀 있고 이미 멤버인 사용자(자리 있음)는 CR027이다. 4번이 5번보다 먼저다.
+
 기본 동시성 전략은 `CONDITIONAL`이다.
 
-- 정원은 `current_members < max_members` 조건부 원자적 UPDATE로 보호한다.
+- 가입 UPDATE 한 문장이 정원(`current_members < max_members`), 가입 상태(`join_status = 'OPEN'`), 단계(`status = 'RECRUITING'`, 또는 `ACTIVE`이면서 `allow_late_join`)를 조건으로 인원을 1 늘린다(`incrementMembersIfOpen`). 이번 가입으로 정원이 차면 같은 문장에서 `join_status`를 `CLOSED`로 바꾼다.
 - 중복 가입은 `(crew_id, user_id)` 유니크 제약으로 보호한다.
 - 조건부 전략은 재시도하지 않는다.
+- UPDATE가 0행이면 크루를 DB에서 다시 읽어 아래 순서로 거절한다. CR003·CR008·CR027은 `Crew.validateJoinable()`을 다시 쓴 판정이다.
+
+  | 다시 읽은 크루 | 에러 |
+  |---|---|
+  | 없음 (그사이 삭제) | CR001 |
+  | 가입 단계가 아님 | CR003 |
+  | 가입 기한이 지남 | CR008 |
+  | `CLOSED`이고 자리가 있음 | CR027 |
+  | 꽉 참 | CR002 |
+  | 어느 것도 아님 (그사이 크루장이 다시 엶) | CR023 |
+
+- 초대코드 가입의 첫 조회(초대코드로 크루 찾기)가 실패하면 지금처럼 CR006이다.
 - 설정으로 `PESSIMISTIC`, `OPTIMISTIC`, `CONDITIONAL`, `REDIS_ASYNC` 중 하나를 선택한다.
 - 낙관적 전략은 `version`과 최대 3회 재시도를 사용한다.
 
@@ -61,7 +102,7 @@
 세 DB 전략은 동시성 처리 방식을 비교하려고 함께 유지하며, 운영 기본값은 `CONDITIONAL`이다.
 `REDIS_ASYNC`는 **로컬 실험 전용**이며 운영 가입 기능으로 활성화하지 않는다.
 
-- 공개 가입만: DB 조회 → PUBLIC → `validateJoinable()`(상태 → 마감) → Redis Lua 한 번에 준비 상태 → 중복 → 정원을
+- 공개 가입만: DB 조회 → PUBLIC → `validateJoinable()`(단계 → 기한 → 가입 상태) → Redis Lua 한 번에 준비 상태 → 중복 → 정원을
   판단하고, 신규 승인이면 순번(`seq`)·멤버·pending 작업을 함께 기록한다. 오류 순서는 **중복 → 정원**이다.
 - HTTP 가입 경로는 DB에 쓰지 않는다. 단일 worker가 pending을 processing으로 claim하여 DB에 비동기 반영한다.
 - 크루별 Redis 상태는 실험 전 DB snapshot으로 **명시적으로 초기화**한다(`scripts/crew-join-redis.sh`, 기존 멤버 score 1..N,
@@ -114,13 +155,24 @@ DB→Redis 초기화가 끝나 Redis가 admission 정본인 **같은 namespace/r
 - recovery 성공(정상 nil)은 pending 소진이나 DB 수렴의 증거가 아니다. 정상 run의 최종 검증은 생산을 멈추고 소비가 끝난 뒤
   pending/processing 공백·Redis/DB membership 집합 일치·`current_members = count(crew_members)`·원래 joinedAt으로 한다.
 
-`Crew.validateJoinable()`은 상태 → 마감만 검사하고 멤버 목록·인원 수를 변경하지 않는다.
+`Crew.validateJoinable()`은 단계 → 기한 → 가입 상태만 검사하고 멤버 목록·인원 수를 변경하지 않는다.
+가입 상태는 `CLOSED`이면서 자리가 남아 있을 때만 CR027로 거절한다.
 기존 DB 가입은 이 검증을 재사용하되 순서를 유지한다.
 
-- PESSIMISTIC/OPTIMISTIC: 정원 → 상태 → 마감 → 중복 → 멤버 추가.
-- 공개 가입의 CONDITIONAL 순서는 상태 → 마감 → 중복 → 조회 시점 정원 → 멤버 추가 → DB 정원 조건부 UPDATE → 멤버 저장이다. 조회 시 이미 만원이면 멤버 추가와 DB 쓰기 전에 CR002를 반환한다. 마지막 자리를 다른 요청이 먼저 차지해 UPDATE가 0행이어도 CR002다.
-- 초대코드 가입의 CONDITIONAL 순서는 상태 → 마감 → 중복 → 멤버 추가 → DB 정원 조건부 UPDATE → 멤버 저장이다.
+- PESSIMISTIC/OPTIMISTIC: 정원 → 단계 → 기한 → 가입 상태 → 중복 → 멤버 추가.
+- 공개 가입의 CONDITIONAL 순서는 단계 → 기한 → 가입 상태 → 중복 → 조회 시점 정원 → 멤버 추가 → DB 조건부 UPDATE(정원·가입 상태·단계) → 멤버 저장이다. 조회 시 이미 만원이면 멤버 추가와 DB 쓰기 전에 CR002를 반환한다. UPDATE가 0행이면 크루를 다시 읽어 CR001 / CR003 / CR008 / CR027 / CR002 / CR023 중 하나를 반환한다(위 기본 전략의 순서). 마지막 자리를 다른 요청이 먼저 차지한 경우는 CR002다.
+- 초대코드 가입의 CONDITIONAL 순서는 단계 → 기한 → 가입 상태 → 중복 → 멤버 추가 → DB 조건부 UPDATE(정원·가입 상태·단계) → 멤버 저장이다. UPDATE가 0행이면 공개 가입과 같은 순서로 크루를 다시 읽어 거절한다.
 - 정원과 상태가 모두 불가하면 앞의 두 전략은 CR002, CONDITIONAL은 CR003이다.
+
+전략별 보장 범위:
+
+- 닫기 응답을 받은 뒤에는 인원이 늘지 않는다(나가서 줄 수는 있다). 닫기와 가입은 같은 크루 행을 바꾸므로, 닫기가 먼저 확정되면 기다리던 가입은 UPDATE 조건을 다시 확인해 0행이 된다(PostgreSQL READ COMMITTED의 동작). 아래 전략별 예외가 있다.
+- 꽉 찬 크루는 `CLOSED`다. 마지막 자리를 채운 가입이 같은 트랜잭션에서 닫는다. 예외는 배포 중 옛 서버 코드가 채운 크루, REDIS_ASYNC worker가 채운 크루, 정원 1명 크루(만들 때부터 1/1인데 `OPEN`, 아무도 가입할 수 없어 영향 없음)다.
+- 가입 상태와 단계를 모두 가입 UPDATE의 SQL 조건으로 지키는 전략은 `CONDITIONAL`뿐이다.
+- `PESSIMISTIC` 공개 가입은 크루 행을 잠근 뒤 처음 읽으므로 가입 상태 변경과 단계 경합을 모두 막는다. 인원 저장 뒤 같은 트랜잭션에서 꽉 찼으면 닫는다.
+- `PESSIMISTIC` 초대코드 가입은 초대코드로 먼저 읽은 뒤 잠그고, 잠근 뒤에도 첫 조회의 옛 값을 쓰는 한계가 있다. 닫기와 겹치면 닫힌 크루에 한 명이 더 들어올 수 있고, 단계 경합도 같은 이유로 놓칠 수 있다(미러 엔티티 격리 실험과 코드 읽기에서 확인한 한계이며 실제 PostgreSQL에서는 미확인). 이 한계는 이번에 고치지 않는다.
+- `OPTIMISTIC`은 인원 갱신 UPDATE에 가입 상태 조건(`join_status = 'OPEN'`)만 있다. 0행이면 지금처럼 재시도하고, 다시 읽은 크루의 도메인 검사에서 CR027이 난다. 인원 저장 뒤 같은 트랜잭션에서 꽉 찼으면 닫는다. 단계 경합은 막지 못한다(단계 변경이 `version`을 올리지 않는다). 가입과 나가기가 겹쳐 낡은 인원 수가 저장되고 그 값이 정원과 같으면, 자리가 남은 크루가 `CLOSED`가 되고 저장된 인원이 정원이라 크루장도 열 수 없다(CR002). 이 한계는 이번에 고치지 않는다.
+- `REDIS_ASYNC`(로컬 실험 전용)는 가입 요청의 도메인 검사만 한다. 자리가 남은 `CLOSED`만 CR027로 거절하고, DB에서 이미 만석인 `CLOSED`는 이 검사를 통과해 Redis가 정원으로 판정한다. worker의 DB 저장은 가입 상태를 바꾸지 않아 worker가 채운 크루는 `OPEN`으로 남는다. 도메인 검사를 통과한 뒤 크루장이 닫아도 Redis가 승인할 수 있다.
 
 상세 순서: [`sequence/crew-join.md`](./sequence/crew-join.md)
 
@@ -134,6 +186,7 @@ DB→Redis 초기화가 끝나 Redis가 admission 정본인 **같은 namespace/r
 - `minRemainingDays` 기본값은 6일이다.
 - 이름·목표 키워드와 카테고리로 필터링하고 `createdAt DESC`로 정렬한다.
 - 기본 20건, 최대 50건이며 `hasNext`를 반환한다.
+- 가입 상태가 `CLOSED`인 크루도 검색에 보인다. 검색 조건은 가입 상태를 보지 않는다.
 
 ### 1.4 수정·삭제·탈퇴
 
@@ -142,6 +195,26 @@ DB→Redis 초기화가 끝나 Redis가 admission 정본인 **같은 namespace/r
 - LEADER만 `RECRUITING` 상태에서 수정할 수 있다.
 - 수정 가능 필드는 name, goal, verificationContent, category, visibility다.
 - PATCH 요청은 최소 한 필드가 필요하며 blank 문자열은 거부한다.
+
+가입 열기·닫기:
+
+- LEADER만 크루의 가입 상태를 `OPEN`·`CLOSED`로 바꿀 수 있다. 열기와 닫기의 조건은 같다.
+- 크루 행을 잠근 뒤 아래 순서로 검사한다.
+
+| # | 조건 | 안 맞으면 |
+|---|---|---|
+| 1 | 크루가 있음 | CR001 |
+| 2 | 요청자가 크루 멤버 | CR021 |
+| 3 | 요청자가 크루장(`LEADER`) | CR009 |
+| 4 | 단계: `RECRUITING`, 또는 `ACTIVE`이면서 `allowLateJoin=true` | CR003 |
+| 5 | 가입 기한 안(오늘 ≤ `endDate - 3일`) | CR008 |
+| 6 | 자리가 남음: `currentMembers < maxMembers` | CR002 |
+
+- 1~3은 크루 정보 수정과 같다. 4~6은 가입 조건에서 가입 상태만 뺀 것이다. 문을 열면 실제로 들어올 수 있는 크루일 때만 여닫는다.
+- 행을 잠근 뒤 검사하므로, 그사이 스케줄러가 단계를 바꾸거나 마지막 자리에 누가 가입해도 그 작업이 끝난 뒤의 값으로 판단한다.
+- 이미 같은 값으로 요청해도 조건을 만족하면 성공한다.
+- 꽉 찬 크루는 열거나 닫을 수 없다(CR002). 이미 `CLOSED`이고, 자리가 나야 열 수 있다.
+- 크루장이 회원 탈퇴해 다른 멤버가 크루장이 되면 새 크루장이 여닫을 수 있다. 탈퇴한 옛 크루장은 멤버가 아니므로 CR021이다.
 
 삭제:
 
@@ -158,6 +231,7 @@ DB→Redis 초기화가 끝나 Redis가 admission 정본인 **같은 namespace/r
 - `ACTIVE`에서는 해당 사용자·크루의 챌린지 이력이 전혀 없을 때만 탈퇴할 수 있다.
 - `COMPLETED`이거나 챌린지 이력이 있으면 거부한다.
 - 탈퇴 시 멤버 행을 삭제하고 `currentMembers`를 감소시킨다.
+- 가입 상태는 바뀌지 않는다. 꽉 찼다가 누가 나가도 `CLOSED`로 남아, 크루장이 열기 전까지 새 가입을 받지 않는다. 회원탈퇴로 크루를 떠나는 경우도 같다.
 
 ### 1.5 상태와 챌린지
 
@@ -392,6 +466,7 @@ API 계약: [`api-spec/habit.md`](./api-spec/habit.md)
 ## 7. 현재 일관성·실패 정책
 
 - 크루 정원은 조건부 UPDATE, 중복 가입은 DB 유니크 제약으로 보호한다.
+- 가입 상태와 단계를 모두 가입 UPDATE의 SQL 조건으로 보호하는 것은 기본 전략 `CONDITIONAL`의 보장이다. 다른 전략의 범위는 §1.2 가입의 전략별 보장 범위를 따른다.
 - 크루 인증 중복은 사전 조회와 `status != CANCELLED` 부분 유니크 인덱스로 보호한다.
 - 인증 업로드 세션과 솔로 업로드 세션은 각각 유니크 제약으로 1회 사용을 보호한다.
 - 인증 API는 Idempotency-Key나 분산 락을 사용하지 않는다.
