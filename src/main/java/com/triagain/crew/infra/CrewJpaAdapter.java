@@ -71,6 +71,18 @@ public class CrewJpaAdapter implements CrewRepositoryPort {
 		return crewJpaRepository.incrementMembersIfNotFull(id);
 	}
 
+	/** 조건부 원자적 가입 — 자리·가입 상태·단계 조건으로 +1, 마지막 자리면 CLOSED */
+	@Override
+	public int incrementMembersIfOpen(String id) {
+		return crewJpaRepository.incrementMembersIfOpen(id);
+	}
+
+	/** 인원 저장 뒤 정원에 도달했으면 가입 상태를 CLOSED로 */
+	@Override
+	public int closeJoinIfFull(String id) {
+		return crewJpaRepository.closeJoinIfFull(id);
+	}
+
 	/** 멤버 저장 + 즉시 flush — 조건부 전략의 유니크 위반을 이 시점에 DataIntegrityViolationException으로 발생 */
 	@Override
 	public CrewMember saveMemberAndFlush(CrewMember member) {

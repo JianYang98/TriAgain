@@ -4,9 +4,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
@@ -27,6 +30,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -226,6 +230,39 @@ class JoinCrewServiceTest {
 				joinCrewService.joinCrew(command))
 				.doesNotThrowAnyException();
 		}
+
+		@Test
+		@DisplayName("마지막 자리에 가입하면 크루를 저장한 뒤에 가입 마감을 시도한다")
+		void joinLastSlot_closesJoinAfterSave() {
+			// Given
+			Crew crew = publicCrewWithMembers(CrewStatus.RECRUITING, 5, 4,
+				LocalDate.now().plusDays(7), LocalDate.now().plusDays(30));
+			given(crewRepositoryPort.findByIdWithLock("CREW-001"))
+				.willReturn(Optional.of(crew));
+
+			// When
+			joinCrewService.joinCrew(new JoinCrewCommand("user-1", "CREW-001"));
+
+			// Then — 인원을 먼저 저장해야 마감 UPDATE가 가입 뒤 인원을 본다
+			InOrder order = inOrder(crewRepositoryPort);
+			order.verify(crewRepositoryPort).save(crew);
+			order.verify(crewRepositoryPort).closeJoinIfFull("CREW-001");
+		}
+
+		@Test
+		@DisplayName("닫혀 있고 자리가 남은 크루에 가입하면 CREW_JOIN_CLOSED이고 저장과 마감 시도를 하지 않는다")
+		void joinClosedCrew_throwsClosed() {
+			// Given
+			Crew crew = publicCrewOf(CrewStatus.RECRUITING, CrewJoinStatus.CLOSED, true, 5, 3,
+				LocalDate.now().plusDays(7), LocalDate.now().plusDays(30));
+			given(crewRepositoryPort.findByIdWithLock("CREW-001"))
+				.willReturn(Optional.of(crew));
+
+			// When & Then
+			assertJoinRejected(ErrorCode.CREW_JOIN_CLOSED);
+			verify(crewRepositoryPort, never()).save(any());
+			verify(crewRepositoryPort, never()).closeJoinIfFull(anyString());
+		}
 	}
 
 	@Nested
@@ -322,6 +359,68 @@ class JoinCrewServiceTest {
 					((BusinessException) e).getErrorCode())
 				.isEqualTo(ErrorCode.CREW_JOIN_CONFLICT);
 		}
+
+		@Test
+		@DisplayName("version 일치로 가입에 성공하면 가입 마감을 시도한다")
+		void optimisticJoin_success_triesToCloseJoin() {
+			// Given
+			Crew crew = publicCrewWithMembers(CrewStatus.RECRUITING, 5, 4,
+				LocalDate.now().plusDays(7), LocalDate.now().plusDays(30));
+			given(crewRepositoryPort.findById("CREW-001")).willReturn(Optional.of(crew));
+			given(crewRepositoryPort.updateCurrentMembersWithVersion("CREW-001", 5, 0L)).willReturn(1);
+
+			// When
+			joinCrewService.joinCrew(new JoinCrewCommand("user-1", "CREW-001"));
+
+			// Then
+			verify(crewRepositoryPort).closeJoinIfFull("CREW-001");
+		}
+
+		@Test
+		@DisplayName("충돌 뒤 재시도에서 성공하면 성공한 시도에서만 가입 마감을 시도한다")
+		void optimisticJoin_retrySuccess_closesJoinOnce() {
+			// Given — 매 시도마다 fresh crew 반환
+			given(crewRepositoryPort.findById("CREW-001"))
+				.willAnswer(inv -> Optional.of(publicCrewWithMembers(CrewStatus.RECRUITING, 5, 4,
+					LocalDate.now().plusDays(7), LocalDate.now().plusDays(30))));
+			given(crewRepositoryPort.updateCurrentMembersWithVersion("CREW-001", 5, 0L))
+				.willReturn(0, 1);
+
+			// When
+			joinCrewService.joinCrew(new JoinCrewCommand("user-1", "CREW-001"));
+
+			// Then
+			verify(crewRepositoryPort, times(2)).updateCurrentMembersWithVersion("CREW-001", 5, 0L);
+			verify(crewRepositoryPort, times(1)).closeJoinIfFull("CREW-001");
+		}
+
+		@Test
+		@DisplayName("모든 시도가 충돌하면 가입 마감을 시도하지 않는다")
+		void optimisticJoin_allAttemptsConflict_neverClosesJoin() {
+			// Given
+			given(crewRepositoryPort.findById("CREW-001"))
+				.willAnswer(inv -> Optional.of(publicCrewWithMembers(CrewStatus.RECRUITING, 5, 4,
+					LocalDate.now().plusDays(7), LocalDate.now().plusDays(30))));
+			given(crewRepositoryPort.updateCurrentMembersWithVersion("CREW-001", 5, 0L)).willReturn(0);
+
+			// When & Then
+			assertJoinRejected(ErrorCode.CREW_JOIN_CONFLICT);
+			verify(crewRepositoryPort, never()).closeJoinIfFull(anyString());
+		}
+
+		@Test
+		@DisplayName("닫혀 있고 자리가 남은 크루는 CREW_JOIN_CLOSED이고 UPDATE·마감 시도를 하지 않는다")
+		void optimisticJoin_closedCrew_throwsClosed() {
+			// Given
+			Crew crew = publicCrewOf(CrewStatus.RECRUITING, CrewJoinStatus.CLOSED, true, 5, 3,
+				LocalDate.now().plusDays(7), LocalDate.now().plusDays(30));
+			given(crewRepositoryPort.findById("CREW-001")).willReturn(Optional.of(crew));
+
+			// When & Then
+			assertJoinRejected(ErrorCode.CREW_JOIN_CLOSED);
+			verify(crewRepositoryPort, never()).updateCurrentMembersWithVersion(anyString(), anyInt(), any());
+			verify(crewRepositoryPort, never()).closeJoinIfFull(anyString());
+		}
 	}
 
 	@Nested
@@ -342,10 +441,10 @@ class JoinCrewServiceTest {
 			Crew crew = publicCrewWithMembers(CrewStatus.RECRUITING, 5, 4,
 				LocalDate.now().plusDays(7), LocalDate.now().plusDays(30));
 			given(crewRepositoryPort.findById("CREW-001")).willReturn(Optional.of(crew));
-			given(crewRepositoryPort.incrementMembersIfNotFull("CREW-001")).willReturn(1);
+			given(crewRepositoryPort.incrementMembersIfOpen("CREW-001")).willReturn(1);
 			JoinCrewResult result = joinCrewService.joinCrew(new JoinCrewCommand("user-1", "CREW-001"));
 			assertThat(result.currentMembers()).isEqualTo(5);
-			verify(crewRepositoryPort).incrementMembersIfNotFull("CREW-001");
+			verify(crewRepositoryPort).incrementMembersIfOpen("CREW-001");
 			verify(crewRepositoryPort).saveMemberAndFlush(any());
 		}
 
@@ -387,7 +486,7 @@ class JoinCrewServiceTest {
 				.extracting(e -> ((BusinessException) e).getErrorCode()).isEqualTo(error);
 			assertThat(crew.getCurrentMembers()).isEqualTo(before);
 			assertThat(crew.getMembers()).hasSize(memberCount);
-			verify(crewRepositoryPort, never()).incrementMembersIfNotFull(anyString());
+			verify(crewRepositoryPort, never()).incrementMembersIfOpen(anyString());
 			verify(crewRepositoryPort, never()).saveMemberAndFlush(any());
 		}
 
@@ -402,7 +501,7 @@ class JoinCrewServiceTest {
 		}
 
 		@Test
-		@DisplayName("incrementMembersIfNotFull이 1을 반환하면 가입에 성공한다")
+		@DisplayName("incrementMembersIfOpen이 1을 반환하면 가입에 성공한다")
 		void conditionalJoin_success() {
 			// Given
 			Crew crew = publicRecruitingCrew(
@@ -410,7 +509,7 @@ class JoinCrewServiceTest {
 				LocalDate.now().plusDays(30));
 			given(crewRepositoryPort.findById("CREW-001"))
 				.willReturn(Optional.of(crew));
-			given(crewRepositoryPort.incrementMembersIfNotFull("CREW-001"))
+			given(crewRepositoryPort.incrementMembersIfOpen("CREW-001"))
 				.willReturn(1);
 			given(crewRepositoryPort.saveMemberAndFlush(any()))
 				.willReturn(null);
@@ -424,20 +523,22 @@ class JoinCrewServiceTest {
 			// Then
 			assertThat(result.role()).isEqualTo(CrewRole.MEMBER);
 			assertThat(result.userId()).isEqualTo("user-1");
-			verify(crewRepositoryPort).incrementMembersIfNotFull("CREW-001");
+			verify(crewRepositoryPort).incrementMembersIfOpen("CREW-001");
 			verify(crewRepositoryPort).saveMemberAndFlush(any());
 		}
 
 		@Test
-		@DisplayName("incrementMembersIfNotFull이 0을 반환하면 CREW_FULL 예외가 발생한다")
+		@DisplayName("incrementMembersIfOpen이 0을 반환하고 다시 읽은 크루가 꽉 찼으면 CREW_FULL 예외가 발생한다")
 		void conditionalJoin_full() {
-			// Given
+			// Given — 첫 조회 크루와 다시 읽은 크루는 별도 객체
 			Crew crew = publicRecruitingCrew(
 				LocalDate.now().plusDays(7),
 				LocalDate.now().plusDays(30));
+			Crew rereadCrew = publicCrewWithMembers(CrewStatus.RECRUITING, 5, 5,
+				LocalDate.now().plusDays(7), LocalDate.now().plusDays(30));
 			given(crewRepositoryPort.findById("CREW-001"))
-				.willReturn(Optional.of(crew));
-			given(crewRepositoryPort.incrementMembersIfNotFull("CREW-001"))
+				.willReturn(Optional.of(crew), Optional.of(rereadCrew));
+			given(crewRepositoryPort.incrementMembersIfOpen("CREW-001"))
 				.willReturn(0);
 
 			JoinCrewCommand command =
@@ -450,6 +551,73 @@ class JoinCrewServiceTest {
 				.extracting(e ->
 					((BusinessException) e).getErrorCode())
 				.isEqualTo(ErrorCode.CREW_FULL);
+			verify(crewRepositoryPort, never()).saveMemberAndFlush(any());
+		}
+
+		@Test
+		@DisplayName("조회 시 닫혀 있고 자리가 남았으면 UPDATE·저장 없이 CREW_JOIN_CLOSED로 거절한다")
+		void conditionalJoin_closedSnapshot_skipsWrites() {
+			Crew crew = publicCrewOf(CrewStatus.RECRUITING, CrewJoinStatus.CLOSED, true, 5, 3,
+				LocalDate.now().plusDays(7), LocalDate.now().plusDays(30));
+			assertRejectedBeforeWrite(crew, "user-1", ErrorCode.CREW_JOIN_CLOSED);
+		}
+
+		@Test
+		@DisplayName("UPDATE 0행 뒤 크루를 다시 읽었을 때 없으면 CREW_NOT_FOUND")
+		void conditionalZeroRow_crewGone_throwsNotFound() {
+			assertRejectedAfterZeroRows(Optional.empty(), ErrorCode.CREW_NOT_FOUND);
+		}
+
+		@Test
+		@DisplayName("UPDATE 0행 뒤 다시 읽은 크루가 가입 불가 단계면 CREW_NOT_RECRUITING")
+		void conditionalZeroRow_stageChanged_throwsNotRecruiting() {
+			Crew reread = publicCrewOf(CrewStatus.ACTIVE, CrewJoinStatus.OPEN, false, 5, 3,
+				LocalDate.now().minusDays(7), LocalDate.now().plusDays(30));
+			assertRejectedAfterZeroRows(Optional.of(reread), ErrorCode.CREW_NOT_RECRUITING);
+		}
+
+		@Test
+		@DisplayName("UPDATE 0행 뒤 다시 읽은 크루가 가입 기한을 넘겼으면 CREW_JOIN_DEADLINE_PASSED")
+		void conditionalZeroRow_deadlinePassed_throwsDeadline() {
+			Crew reread = publicCrewOf(CrewStatus.RECRUITING, CrewJoinStatus.OPEN, true, 5, 3,
+				LocalDate.now().minusDays(7), LocalDate.now().plusDays(1));
+			assertRejectedAfterZeroRows(Optional.of(reread), ErrorCode.CREW_JOIN_DEADLINE_PASSED);
+		}
+
+		@Test
+		@DisplayName("UPDATE 0행 뒤 다시 읽은 크루가 닫혀 있고 자리가 남았으면 CREW_JOIN_CLOSED")
+		void conditionalZeroRow_closed_throwsJoinClosed() {
+			Crew reread = publicCrewOf(CrewStatus.RECRUITING, CrewJoinStatus.CLOSED, true, 5, 3,
+				LocalDate.now().plusDays(7), LocalDate.now().plusDays(30));
+			assertRejectedAfterZeroRows(Optional.of(reread), ErrorCode.CREW_JOIN_CLOSED);
+		}
+
+		@Test
+		@DisplayName("UPDATE 0행 뒤 다시 읽은 크루가 닫혀 있어도 꽉 찼으면 CREW_FULL")
+		void conditionalZeroRow_closedAndFull_throwsFull() {
+			Crew reread = publicCrewOf(CrewStatus.RECRUITING, CrewJoinStatus.CLOSED, true, 5, 5,
+				LocalDate.now().plusDays(7), LocalDate.now().plusDays(30));
+			assertRejectedAfterZeroRows(Optional.of(reread), ErrorCode.CREW_FULL);
+		}
+
+		@Test
+		@DisplayName("UPDATE 0행인데 다시 읽은 크루에 거절 사유가 없으면 CREW_JOIN_CONFLICT")
+		void conditionalZeroRow_noReason_throwsConflict() {
+			Crew reread = publicCrewOf(CrewStatus.RECRUITING, CrewJoinStatus.OPEN, true, 5, 3,
+				LocalDate.now().plusDays(7), LocalDate.now().plusDays(30));
+			assertRejectedAfterZeroRows(Optional.of(reread), ErrorCode.CREW_JOIN_CONFLICT);
+		}
+
+		/** 첫 조회용 크루와 다시 읽은 크루는 별도 객체다 — 같은 객체면 첫 가입 시도가 멤버·인원을 이미 바꿔 놓는다 */
+		private void assertRejectedAfterZeroRows(Optional<Crew> reread, ErrorCode expected) {
+			Crew first = publicRecruitingCrew(LocalDate.now().plusDays(7), LocalDate.now().plusDays(30));
+			given(crewRepositoryPort.findById("CREW-001")).willReturn(Optional.of(first), reread);
+			given(crewRepositoryPort.incrementMembersIfOpen("CREW-001")).willReturn(0);
+
+			assertJoinRejected(expected);
+
+			verify(crewRepositoryPort, times(2)).findById("CREW-001");
+			verify(crewRepositoryPort, never()).saveMemberAndFlush(any());
 		}
 
 		@Test
@@ -463,7 +631,7 @@ class JoinCrewServiceTest {
 				LocalDate.now().plusDays(30));
 			given(crewRepositoryPort.findById("CREW-001"))
 				.willReturn(Optional.of(crew));
-			given(crewRepositoryPort.incrementMembersIfNotFull("CREW-001"))
+			given(crewRepositoryPort.incrementMembersIfOpen("CREW-001"))
 				.willReturn(1);
 			given(crewRepositoryPort.saveMemberAndFlush(any()))
 				.willThrow(new DataIntegrityViolationException("uq_crew_members_crew_id_user_id"));
@@ -657,6 +825,23 @@ class JoinCrewServiceTest {
 	}
 
 	// --- 헬퍼 메서드 ---
+
+	private void assertJoinRejected(ErrorCode expected) {
+		assertThatThrownBy(() -> joinCrewService.joinCrew(new JoinCrewCommand("user-1", "CREW-001")))
+			.isInstanceOf(BusinessException.class)
+			.extracting(e -> ((BusinessException) e).getErrorCode())
+			.isEqualTo(expected);
+	}
+
+	private static Crew publicCrewOf(CrewStatus status, CrewJoinStatus joinStatus, boolean allowLateJoin,
+			int maxMembers, int currentMembers, LocalDate startDate, LocalDate endDate) {
+		return Crew.of("CREW-001", "creator-1", "테스트 크루", "목표",
+			"인증 내용", VerificationType.TEXT,
+			maxMembers, currentMembers, status, startDate,
+			endDate, allowLateJoin, "ABC123", LocalDateTime.now(),
+			LocalTime.of(23, 59, 59), null,
+			CrewVisibility.PUBLIC, joinStatus, 0L, Collections.emptyList());
+	}
 
 	private static Crew publicRecruitingCrew(
 			LocalDate startDate, LocalDate endDate) {

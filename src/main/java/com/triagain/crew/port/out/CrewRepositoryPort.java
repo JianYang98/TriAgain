@@ -24,6 +24,12 @@ public interface CrewRepositoryPort {
 	/** 조건부 원자적 멤버 수 증가 — current_members < max_members일 때만 +1 (1=성공, 0=조건 불충족·크루 부재) */
 	int incrementMembersIfNotFull(String id);
 
+	/** 조건부 원자적 가입 — 자리·가입 상태·단계 조건으로 +1, 마지막 자리면 CLOSED (1=성공, 0=조건 불충족·크루 부재) */
+	int incrementMembersIfOpen(String id);
+
+	/** 인원을 저장한 뒤 정원에 도달했으면 가입 상태를 CLOSED로 — 비관·낙관 가입이 같은 트랜잭션에서 호출 */
+	int closeJoinIfFull(String id);
+
 	/** 크루 상태 전환 — 현재 상태가 기대 상태와 일치할 때만 갱신 */
 	int updateStatusIfUnchanged(String id, CrewStatus expectedStatus, CrewStatus nextStatus);
 

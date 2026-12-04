@@ -78,6 +78,9 @@ class CrewPreviewAssembler {
 		if (crew.isJoinDeadlinePassed()) {
 			return "CREW_JOIN_DEADLINE_PASSED";
 		}
+		if (!crew.isJoinOpen()) {
+			return "JOIN_CLOSED";
+		}
 		return null;
 	}
 }

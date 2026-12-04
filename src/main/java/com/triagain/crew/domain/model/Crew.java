@@ -129,13 +129,19 @@ public class Crew {
 				deadlineTime, category, visibility, joinStatus, version, members);
 	}
 
-	/** 가입 상태와 마감만 검증 — 정원·중복 판단 및 멤버 변경 없이 재사용 */
+	/**
+	 * 단계·기한·가입 상태만 검증 — 정원·중복 판단 및 멤버 변경 없이 재사용.
+	 * 가입 상태는 닫혀 있고 자리가 남았을 때만 거절한다(꽉 찬 크루는 정원 오류 CR002가 맡는다).
+	 */
 	public void validateJoinable() {
 		if (!isJoinableStatus()) {
 			throw new BusinessException(ErrorCode.CREW_NOT_RECRUITING);
 		}
 		if (isJoinDeadlinePassed()) {
 			throw new BusinessException(ErrorCode.CREW_JOIN_DEADLINE_PASSED);
+		}
+		if (joinStatus == CrewJoinStatus.CLOSED && !isFull()) {
+			throw new BusinessException(ErrorCode.CREW_JOIN_CLOSED);
 		}
 	}
 
@@ -152,7 +158,7 @@ public class Crew {
 		}
 	}
 
-	/** 조건부 UPDATE 전략용 멤버 추가 — 정원은 DB predicate, 상태·마감·중복은 도메인에서 검증 */
+	/** 조건부 UPDATE 전략용 멤버 추가 — 정원은 DB predicate, 단계·기한·가입 상태·중복은 도메인에서 검증 */
 	public CrewMember addMemberSkipCapacityCheck(String userId) {
 		return addMemberForConditional(userId, false);
 	}
@@ -176,7 +182,7 @@ public class Crew {
 		return member;
 	}
 
-	/** 멤버 추가 — 정원·상태·마감일 검증 후 멤버 등록 */
+	/** 멤버 추가 — 정원·단계·기한·가입 상태 검증 후 멤버 등록 */
 	public CrewMember addMember(String userId) {
 		if (isFull()) {
 			throw new BusinessException(ErrorCode.CREW_FULL);
@@ -278,6 +284,11 @@ public class Crew {
 			return true;
 		}
 		return status == CrewStatus.ACTIVE && allowLateJoin;
+	}
+
+	/** 가입 상태가 열려 있는지 확인 — 미리보기 가입 불가 사유 계산에 사용 */
+	public boolean isJoinOpen() {
+		return this.joinStatus == CrewJoinStatus.OPEN;
 	}
 
 	/** 참여 마감 여부 확인 — 시작일 이후 늦은 참여 차단에 사용 */
