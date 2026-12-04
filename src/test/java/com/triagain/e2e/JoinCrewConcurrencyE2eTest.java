@@ -58,7 +58,7 @@ class JoinCrewConcurrencyE2eTest extends E2eTestBase {
 		String crewId = IdGenerator.generate("CREW");
 		createUser(leaderId);
 
-		// currentMembers=1로 저장 (리더 1명 이미 반영) — incrementMembersIfNotFull이 4회만 허용
+		// currentMembers=1로 저장 (리더 1명 이미 반영) — incrementMembersIfOpen이 4회만 허용
 		Crew crew = buildPublicRecruitingCrew(crewId, leaderId, maxMembers, 1);
 		crewRepositoryPort.save(crew);
 		crewRepositoryPort.saveMember(CrewMember.createLeader(leaderId, crewId));

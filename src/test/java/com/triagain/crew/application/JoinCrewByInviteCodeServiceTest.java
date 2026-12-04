@@ -369,11 +369,8 @@ class JoinCrewByInviteCodeServiceTest {
 	}
 
 	private Crew privateCrew() {
-		return Crew.of("CREW-1", "leader", "크루", "목표", "인증", VerificationType.TEXT, 5, 1,
-			CrewStatus.RECRUITING, LocalDate.now().plusDays(1), LocalDate.now().plusDays(30), false,
-			"ABC123", LocalDateTime.now(), Crew.DEFAULT_DEADLINE_TIME, null, CrewVisibility.PRIVATE,
-			CrewJoinStatus.OPEN, 0L,
-			List.of(CrewMember.createLeader("leader", "CREW-1")));
+		return privateCrewOf(CrewStatus.RECRUITING, CrewJoinStatus.OPEN, false, 5, 1,
+			LocalDate.now().plusDays(1), LocalDate.now().plusDays(30));
 	}
 
 	/** 닫혀 있고 자리가 남은 크루 — 가입 요청이 첫 조회·재조회에서 만나는 거절 대상 */

@@ -530,28 +530,9 @@ class JoinCrewServiceTest {
 		@Test
 		@DisplayName("incrementMembersIfOpen이 0을 반환하고 다시 읽은 크루가 꽉 찼으면 CREW_FULL 예외가 발생한다")
 		void conditionalJoin_full() {
-			// Given — 첫 조회 크루와 다시 읽은 크루는 별도 객체
-			Crew crew = publicRecruitingCrew(
-				LocalDate.now().plusDays(7),
-				LocalDate.now().plusDays(30));
 			Crew rereadCrew = publicCrewWithMembers(CrewStatus.RECRUITING, 5, 5,
 				LocalDate.now().plusDays(7), LocalDate.now().plusDays(30));
-			given(crewRepositoryPort.findById("CREW-001"))
-				.willReturn(Optional.of(crew), Optional.of(rereadCrew));
-			given(crewRepositoryPort.incrementMembersIfOpen("CREW-001"))
-				.willReturn(0);
-
-			JoinCrewCommand command =
-				new JoinCrewCommand("user-1", "CREW-001");
-
-			// When & Then
-			assertThatThrownBy(() ->
-				joinCrewService.joinCrew(command))
-				.isInstanceOf(BusinessException.class)
-				.extracting(e ->
-					((BusinessException) e).getErrorCode())
-				.isEqualTo(ErrorCode.CREW_FULL);
-			verify(crewRepositoryPort, never()).saveMemberAndFlush(any());
+			assertRejectedAfterZeroRows(Optional.of(rereadCrew), ErrorCode.CREW_FULL);
 		}
 
 		@Test
@@ -845,12 +826,7 @@ class JoinCrewServiceTest {
 
 	private static Crew publicRecruitingCrew(
 			LocalDate startDate, LocalDate endDate) {
-		return Crew.of("CREW-001", "creator-1", "테스트 크루", "목표",
-			"인증 내용", VerificationType.TEXT, 10, 1,
-			CrewStatus.RECRUITING, startDate, endDate,
-			true, "ABC123", LocalDateTime.now(),
-			LocalTime.of(23, 59, 59), null,
-			CrewVisibility.PUBLIC, CrewJoinStatus.OPEN, 0L, Collections.emptyList());
+		return publicCrewOf(CrewStatus.RECRUITING, CrewJoinStatus.OPEN, true, 10, 1, startDate, endDate);
 	}
 
 	private static Crew privateRecruitingCrew(
@@ -866,11 +842,6 @@ class JoinCrewServiceTest {
 	private static Crew publicCrewWithMembers(CrewStatus status,
 			int maxMembers, int currentMembers,
 			LocalDate startDate, LocalDate endDate) {
-		return Crew.of("CREW-001", "creator-1", "테스트 크루", "목표",
-			"인증 내용", VerificationType.TEXT,
-			maxMembers, currentMembers, status, startDate,
-			endDate, true, "ABC123", LocalDateTime.now(),
-			LocalTime.of(23, 59, 59), null,
-			CrewVisibility.PUBLIC, CrewJoinStatus.OPEN, 0L, Collections.emptyList());
+		return publicCrewOf(status, CrewJoinStatus.OPEN, true, maxMembers, currentMembers, startDate, endDate);
 	}
 }

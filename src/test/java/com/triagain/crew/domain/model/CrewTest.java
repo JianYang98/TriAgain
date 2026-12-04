@@ -1068,19 +1068,7 @@ class CrewTest {
 	}
 
 	private Crew crewWithStatus(CrewStatus status, int maxMembers, int currentMembers, boolean allowLateJoin) {
-		List<CrewMember> members = new ArrayList<>();
-		members.add(CrewMember.of("CRMB-1", "leader", "CREW-1", com.triagain.crew.domain.vo.CrewRole.LEADER,
-				LocalDateTime.now()));
-		for (int i = 1; i < currentMembers; i++) {
-			members.add(CrewMember.of("CRMB-" + (i + 1), "user" + (i + 1), "CREW-1",
-					com.triagain.crew.domain.vo.CrewRole.MEMBER, LocalDateTime.now()));
-		}
-
-		return Crew.of("CREW-1", "leader", "테스트 크루", "목표",
-				"인증 내용", VerificationType.TEXT, maxMembers, currentMembers,
-				status, TOMORROW, FAR_FUTURE, allowLateJoin,
-				"ABC123", LocalDateTime.now(), Crew.DEFAULT_DEADLINE_TIME, null, null,
-				CrewJoinStatus.OPEN, 0L, members);
+		return crewWith(status, CrewJoinStatus.OPEN, maxMembers, currentMembers, allowLateJoin, FAR_FUTURE);
 	}
 
 	/** 가입 상태·종료일까지 지정하는 크루 — members 수는 currentMembers와 같다 */
