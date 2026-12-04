@@ -233,12 +233,14 @@ class JoinCrewByInviteCodeServiceTest {
 	@Test
 	@DisplayName("UPDATE 0행 뒤 다시 읽은 크루가 없으면 CR001이다 — 초대코드 오류 CR006이 아니다")
 	void conditionalZeroRow_crewGone_throwsNotFound() {
+		// Given·When·Then — assertRejectedAfterZeroRows가 수행
 		assertRejectedAfterZeroRows(Optional.empty(), ErrorCode.CREW_NOT_FOUND);
 	}
 
 	@Test
 	@DisplayName("UPDATE 0행 뒤 다시 읽은 크루가 가입 불가 단계면 CR003")
 	void conditionalZeroRow_stageChanged_throwsNotRecruiting() {
+		// Given·When·Then — assertRejectedAfterZeroRows가 수행
 		assertRejectedAfterZeroRows(Optional.of(privateCrewOf(CrewStatus.ACTIVE, CrewJoinStatus.OPEN,
 			false, 5, 3, LocalDate.now().minusDays(7), LocalDate.now().plusDays(30))),
 			ErrorCode.CREW_NOT_RECRUITING);
@@ -247,6 +249,7 @@ class JoinCrewByInviteCodeServiceTest {
 	@Test
 	@DisplayName("UPDATE 0행 뒤 다시 읽은 크루가 가입 기한을 넘겼으면 CR008")
 	void conditionalZeroRow_deadlinePassed_throwsDeadline() {
+		// Given·When·Then — assertRejectedAfterZeroRows가 수행
 		assertRejectedAfterZeroRows(Optional.of(privateCrewOf(CrewStatus.RECRUITING, CrewJoinStatus.OPEN,
 			false, 5, 3, LocalDate.now().minusDays(7), LocalDate.now().plusDays(1))),
 			ErrorCode.CREW_JOIN_DEADLINE_PASSED);
@@ -255,12 +258,14 @@ class JoinCrewByInviteCodeServiceTest {
 	@Test
 	@DisplayName("UPDATE 0행 뒤 다시 읽은 크루가 닫혀 있고 자리가 남았으면 CR027")
 	void conditionalZeroRow_closed_throwsJoinClosed() {
+		// Given·When·Then — assertRejectedAfterZeroRows가 수행
 		assertRejectedAfterZeroRows(Optional.of(closedPrivateCrewWithRoom()), ErrorCode.CREW_JOIN_CLOSED);
 	}
 
 	@Test
 	@DisplayName("UPDATE 0행 뒤 다시 읽은 크루가 열린 채 꽉 찼어도 CR002")
 	void conditionalZeroRow_openAndFull_throwsFull() {
+		// Given·When·Then — assertRejectedAfterZeroRows가 수행
 		assertRejectedAfterZeroRows(Optional.of(privateCrewOf(CrewStatus.RECRUITING, CrewJoinStatus.OPEN,
 			false, 5, 5, LocalDate.now().plusDays(1), LocalDate.now().plusDays(30))), ErrorCode.CREW_FULL);
 	}
@@ -268,6 +273,7 @@ class JoinCrewByInviteCodeServiceTest {
 	@Test
 	@DisplayName("UPDATE 0행인데 다시 읽은 크루에 거절 사유가 없으면 CR023")
 	void conditionalZeroRow_noReason_throwsConflict() {
+		// Given·When·Then — assertRejectedAfterZeroRows가 수행
 		assertRejectedAfterZeroRows(Optional.of(privateCrewOf(CrewStatus.RECRUITING, CrewJoinStatus.OPEN,
 			false, 5, 3, LocalDate.now().plusDays(1), LocalDate.now().plusDays(30))), ErrorCode.CREW_JOIN_CONFLICT);
 	}

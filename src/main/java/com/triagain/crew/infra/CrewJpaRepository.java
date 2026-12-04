@@ -49,7 +49,10 @@ public interface CrewJpaRepository extends JpaRepository<CrewJpaEntity, String> 
 	int updateStatusIfUnchanged(@Param("id") String id,
 			@Param("expectedStatus") CrewStatus expectedStatus, @Param("nextStatus") CrewStatus nextStatus);
 
-	/** 조건부 원자적 멤버 수 증가 — current_members < max_members 조건부 +1 (전략 C·Redis worker 공용) */
+	/**
+	 * 조건부 원자적 멤버 수 증가 — current_members < max_members 조건부 +1. join_status는 보지 않는다.
+	 * Redis worker 영속화가 사용한다(테스트 데이터 준비에도 쓰임). CONDITIONAL 가입은 incrementMembersIfOpen을 쓴다.
+	 */
 	@Modifying(clearAutomatically = true, flushAutomatically = true)
 	@Query(value = "UPDATE crews SET current_members = current_members + 1 "
 			+ "WHERE id = :id AND current_members < max_members", nativeQuery = true)

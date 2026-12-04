@@ -79,6 +79,25 @@ class ChangeJoinStatusServiceTest {
 		verify(crewRepositoryPort).updateJoinStatus("CREW-1", CrewJoinStatus.OPEN);
 	}
 
+	@ParameterizedTest
+	@CsvSource({
+		"OPEN, CLOSED",
+		"CLOSED, OPEN"
+	})
+	@DisplayName("진행중이어도 중간가입을 허용하는 크루면 크루장이 열기·닫기를 할 수 있다")
+	void leaderChangesJoinStatus_activeWithLateJoin_updates(CrewJoinStatus current, CrewJoinStatus target) {
+		// Given
+		Crew crew = crewOf(CrewStatus.ACTIVE, current, true, 5, FAR_FUTURE);
+		given(crewRepositoryPort.findByIdWithLock("CREW-1")).willReturn(Optional.of(crew));
+
+		// When
+		ChangeJoinStatusResult result = service.changeJoinStatus(command("leader-1", target));
+
+		// Then
+		assertThat(result).isEqualTo(new ChangeJoinStatusResult("CREW-1", target));
+		verify(crewRepositoryPort).updateJoinStatus("CREW-1", target);
+	}
+
 	@Test
 	@DisplayName("같은 값으로 반복해서 요청해도 매번 성공한다")
 	void sameValueRepeated_succeedsEveryTime() {

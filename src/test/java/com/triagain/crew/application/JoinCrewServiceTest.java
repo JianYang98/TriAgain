@@ -538,54 +538,73 @@ class JoinCrewServiceTest {
 		@Test
 		@DisplayName("조회 시 닫혀 있고 자리가 남았으면 UPDATE·저장 없이 CREW_JOIN_CLOSED로 거절한다")
 		void conditionalJoin_closedSnapshot_skipsWrites() {
+			// Given
 			Crew crew = publicCrewOf(CrewStatus.RECRUITING, CrewJoinStatus.CLOSED, true, 5, 3,
 				LocalDate.now().plusDays(7), LocalDate.now().plusDays(30));
+
+			// When & Then
 			assertRejectedBeforeWrite(crew, "user-1", ErrorCode.CREW_JOIN_CLOSED);
 		}
 
 		@Test
 		@DisplayName("UPDATE 0행 뒤 크루를 다시 읽었을 때 없으면 CREW_NOT_FOUND")
 		void conditionalZeroRow_crewGone_throwsNotFound() {
+			// Given·When·Then — assertRejectedAfterZeroRows가 수행
 			assertRejectedAfterZeroRows(Optional.empty(), ErrorCode.CREW_NOT_FOUND);
 		}
 
 		@Test
 		@DisplayName("UPDATE 0행 뒤 다시 읽은 크루가 가입 불가 단계면 CREW_NOT_RECRUITING")
 		void conditionalZeroRow_stageChanged_throwsNotRecruiting() {
+			// Given
 			Crew reread = publicCrewOf(CrewStatus.ACTIVE, CrewJoinStatus.OPEN, false, 5, 3,
 				LocalDate.now().minusDays(7), LocalDate.now().plusDays(30));
+
+			// When & Then
 			assertRejectedAfterZeroRows(Optional.of(reread), ErrorCode.CREW_NOT_RECRUITING);
 		}
 
 		@Test
 		@DisplayName("UPDATE 0행 뒤 다시 읽은 크루가 가입 기한을 넘겼으면 CREW_JOIN_DEADLINE_PASSED")
 		void conditionalZeroRow_deadlinePassed_throwsDeadline() {
+			// Given
 			Crew reread = publicCrewOf(CrewStatus.RECRUITING, CrewJoinStatus.OPEN, true, 5, 3,
 				LocalDate.now().minusDays(7), LocalDate.now().plusDays(1));
+
+			// When & Then
 			assertRejectedAfterZeroRows(Optional.of(reread), ErrorCode.CREW_JOIN_DEADLINE_PASSED);
 		}
 
 		@Test
 		@DisplayName("UPDATE 0행 뒤 다시 읽은 크루가 닫혀 있고 자리가 남았으면 CREW_JOIN_CLOSED")
 		void conditionalZeroRow_closed_throwsJoinClosed() {
+			// Given
 			Crew reread = publicCrewOf(CrewStatus.RECRUITING, CrewJoinStatus.CLOSED, true, 5, 3,
 				LocalDate.now().plusDays(7), LocalDate.now().plusDays(30));
+
+			// When & Then
 			assertRejectedAfterZeroRows(Optional.of(reread), ErrorCode.CREW_JOIN_CLOSED);
 		}
 
 		@Test
 		@DisplayName("UPDATE 0행 뒤 다시 읽은 크루가 닫혀 있어도 꽉 찼으면 CREW_FULL")
 		void conditionalZeroRow_closedAndFull_throwsFull() {
+			// Given
 			Crew reread = publicCrewOf(CrewStatus.RECRUITING, CrewJoinStatus.CLOSED, true, 5, 5,
 				LocalDate.now().plusDays(7), LocalDate.now().plusDays(30));
+
+			// When & Then
 			assertRejectedAfterZeroRows(Optional.of(reread), ErrorCode.CREW_FULL);
 		}
 
 		@Test
 		@DisplayName("UPDATE 0행인데 다시 읽은 크루에 거절 사유가 없으면 CREW_JOIN_CONFLICT")
 		void conditionalZeroRow_noReason_throwsConflict() {
+			// Given
 			Crew reread = publicCrewOf(CrewStatus.RECRUITING, CrewJoinStatus.OPEN, true, 5, 3,
 				LocalDate.now().plusDays(7), LocalDate.now().plusDays(30));
+
+			// When & Then
 			assertRejectedAfterZeroRows(Optional.of(reread), ErrorCode.CREW_JOIN_CONFLICT);
 		}
 

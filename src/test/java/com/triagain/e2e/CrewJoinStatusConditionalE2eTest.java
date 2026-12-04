@@ -310,12 +310,14 @@ class CrewJoinStatusConditionalE2eTest extends CrewJoinStatusE2eSupport {
 		ExtractableResponse<Response> closed = httpChangeJoinStatus(LEADER, crew, "CLOSED");
 		assertThat(closed.statusCode()).isEqualTo(200);
 		assertThat(closed.jsonPath().getString("data.joinStatus")).isEqualTo("CLOSED");
+		assertThat(httpGetDetail(LEADER, crew).jsonPath().getString("data.joinStatus")).isEqualTo("CLOSED");
 		assertError(httpJoin(route, crew, newUser("blocked")), 409, "CR027");
 		assertCrew(crew, 2, CrewJoinStatus.CLOSED);
 
 		ExtractableResponse<Response> reopened = httpChangeJoinStatus(LEADER, crew, "OPEN");
 		assertThat(reopened.statusCode()).isEqualTo(200);
 		assertThat(reopened.jsonPath().getString("data.joinStatus")).isEqualTo("OPEN");
+		assertThat(httpGetDetail(LEADER, crew).jsonPath().getString("data.joinStatus")).isEqualTo("OPEN");
 		assertThat(httpJoin(route, crew, newUser("welcome")).statusCode()).isEqualTo(201);
 		assertCrew(crew, 3, CrewJoinStatus.OPEN);
 	}

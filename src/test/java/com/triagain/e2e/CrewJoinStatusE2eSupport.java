@@ -204,6 +204,11 @@ abstract class CrewJoinStatusE2eSupport extends E2eTestBase {
 		return request.when().patch("/crews/" + crew.getId() + "/join-status").then().extract();
 	}
 
+	/** 크루 상세 조회 — 멤버만 볼 수 있다 */
+	protected ExtractableResponse<Response> httpGetDetail(String userId, Crew crew) {
+		return givenAuthRequest(userId).when().get("/crews/" + crew.getId()).then().extract();
+	}
+
 	protected ExtractableResponse<Response> httpLeave(String userId, Crew crew) {
 		return givenAuthRequest(userId).when().delete("/crews/" + crew.getId() + "/members/me")
 				.then().extract();

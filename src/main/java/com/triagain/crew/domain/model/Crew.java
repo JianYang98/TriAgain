@@ -134,12 +134,7 @@ public class Crew {
 	 * 가입 상태는 닫혀 있고 자리가 남았을 때만 거절한다(꽉 찬 크루는 정원 오류 CR002가 맡는다).
 	 */
 	public void validateJoinable() {
-		if (!isJoinableStatus()) {
-			throw new BusinessException(ErrorCode.CREW_NOT_RECRUITING);
-		}
-		if (isJoinDeadlinePassed()) {
-			throw new BusinessException(ErrorCode.CREW_JOIN_DEADLINE_PASSED);
-		}
+		validateJoinStageAndDeadline();
 		if (joinStatus == CrewJoinStatus.CLOSED && !isFull()) {
 			throw new BusinessException(ErrorCode.CREW_JOIN_CLOSED);
 		}
@@ -147,14 +142,19 @@ public class Crew {
 
 	/** 크루장의 가입 상태 열기·닫기 검증 — 단계 → 가입 기한 → 정원 순으로 검사만 하고 상태는 바꾸지 않는다 */
 	public void validateJoinStatusChange() {
+		validateJoinStageAndDeadline();
+		if (isFull()) {
+			throw new BusinessException(ErrorCode.CREW_FULL);
+		}
+	}
+
+	/** 가입 단계(CR003)와 가입 기한(CR008) 검증 — 가입·열기·닫기가 같은 순서로 먼저 거치는 공통 관문 */
+	private void validateJoinStageAndDeadline() {
 		if (!isJoinableStatus()) {
 			throw new BusinessException(ErrorCode.CREW_NOT_RECRUITING);
 		}
 		if (isJoinDeadlinePassed()) {
 			throw new BusinessException(ErrorCode.CREW_JOIN_DEADLINE_PASSED);
-		}
-		if (isFull()) {
-			throw new BusinessException(ErrorCode.CREW_FULL);
 		}
 	}
 
