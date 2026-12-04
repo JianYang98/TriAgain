@@ -39,6 +39,7 @@ import com.triagain.common.exception.ErrorCode;
 import com.triagain.crew.application.CrewLockProperties.LockStrategy;
 import com.triagain.crew.domain.model.Crew;
 import com.triagain.crew.domain.model.CrewMember;
+import com.triagain.crew.domain.vo.CrewJoinStatus;
 import com.triagain.crew.domain.vo.CrewRole;
 import com.triagain.crew.domain.vo.CrewStatus;
 import com.triagain.crew.domain.vo.CrewVisibility;
@@ -163,7 +164,7 @@ class JoinCrewServiceTest {
 				LocalDate.now().plusDays(1),
 				LocalDate.now().plusDays(30), true, "ABC123",
 				LocalDateTime.now(), LocalTime.of(23, 59, 59),
-				null, CrewVisibility.PUBLIC, 0L,
+				null, CrewVisibility.PUBLIC, CrewJoinStatus.OPEN, 0L,
 				List.of(leader, existing));
 			given(crewRepositoryPort.findByIdWithLock("CREW-001"))
 				.willReturn(Optional.of(crew));
@@ -373,7 +374,7 @@ class JoinCrewServiceTest {
 				VerificationType.TEXT, 1, 1, CrewStatus.RECRUITING,
 				LocalDate.now().plusDays(7), LocalDate.now().plusDays(30), true,
 				"ABC123", LocalDateTime.now(), LocalTime.of(23, 59, 59), null,
-				CrewVisibility.PUBLIC, 0L, List.of(member));
+				CrewVisibility.PUBLIC, CrewJoinStatus.OPEN, 0L, List.of(member));
 			assertRejectedBeforeWrite(crew, "user-1", ErrorCode.CREW_ALREADY_JOINED);
 		}
 
@@ -664,7 +665,7 @@ class JoinCrewServiceTest {
 			CrewStatus.RECRUITING, startDate, endDate,
 			true, "ABC123", LocalDateTime.now(),
 			LocalTime.of(23, 59, 59), null,
-			CrewVisibility.PUBLIC, 0L, Collections.emptyList());
+			CrewVisibility.PUBLIC, CrewJoinStatus.OPEN, 0L, Collections.emptyList());
 	}
 
 	private static Crew privateRecruitingCrew(
@@ -674,7 +675,7 @@ class JoinCrewServiceTest {
 			CrewStatus.RECRUITING, startDate, endDate,
 			true, "ABC123", LocalDateTime.now(),
 			LocalTime.of(23, 59, 59), null,
-			CrewVisibility.PRIVATE, 0L, Collections.emptyList());
+			CrewVisibility.PRIVATE, CrewJoinStatus.OPEN, 0L, Collections.emptyList());
 	}
 
 	private static Crew publicCrewWithMembers(CrewStatus status,
@@ -685,6 +686,6 @@ class JoinCrewServiceTest {
 			maxMembers, currentMembers, status, startDate,
 			endDate, true, "ABC123", LocalDateTime.now(),
 			LocalTime.of(23, 59, 59), null,
-			CrewVisibility.PUBLIC, 0L, Collections.emptyList());
+			CrewVisibility.PUBLIC, CrewJoinStatus.OPEN, 0L, Collections.emptyList());
 	}
 }

@@ -24,6 +24,7 @@ import org.springframework.test.context.DynamicPropertySource;
 import com.triagain.common.util.IdGenerator;
 import com.triagain.crew.domain.model.Crew;
 import com.triagain.crew.domain.model.CrewMember;
+import com.triagain.crew.domain.vo.CrewJoinStatus;
 import com.triagain.crew.domain.vo.CrewStatus;
 import com.triagain.crew.domain.vo.CrewVisibility;
 import com.triagain.crew.domain.vo.VerificationType;
@@ -218,7 +219,7 @@ class JoinCrewConcurrencyE2eTest extends E2eTestBase {
 			CrewStatus.RECRUITING,
 			LocalDate.now().plusDays(1), LocalDate.now().plusDays(30),
 			true, Crew.generateInviteCode(), LocalDateTime.now(),
-			Crew.DEFAULT_DEADLINE_TIME, null, CrewVisibility.PUBLIC, 0L, List.of()
+			Crew.DEFAULT_DEADLINE_TIME, null, CrewVisibility.PUBLIC, CrewJoinStatus.OPEN, 0L, List.of()
 		);
 	}
 }

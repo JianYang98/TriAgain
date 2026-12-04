@@ -13,6 +13,7 @@ import org.springframework.stereotype.Repository;
 import com.triagain.crew.domain.model.Crew;
 import com.triagain.crew.domain.model.CrewMember;
 import com.triagain.crew.domain.vo.CrewCategory;
+import com.triagain.crew.domain.vo.CrewJoinStatus;
 import com.triagain.crew.domain.vo.CrewStatus;
 import com.triagain.crew.domain.vo.CrewVisibility;
 import com.triagain.crew.port.out.CrewRepositoryPort;
@@ -41,6 +42,12 @@ public class CrewJpaAdapter implements CrewRepositoryPort {
 	@Override
 	public int updateStatusIfUnchanged(String id, CrewStatus expectedStatus, CrewStatus nextStatus) {
 		return crewJpaRepository.updateStatusIfUnchanged(id, expectedStatus, nextStatus);
+	}
+
+	/** 크루 가입 상태 변경 — 가입 상태 컬럼만 갱신 */
+	@Override
+	public int updateJoinStatus(String id, CrewJoinStatus status) {
+		return crewJpaRepository.updateJoinStatus(id, status.name());
 	}
 
 	/** 크루 멤버 저장 — 가입·역할 변경 시 사용 */

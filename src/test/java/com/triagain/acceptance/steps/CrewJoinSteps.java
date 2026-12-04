@@ -18,6 +18,7 @@ import com.triagain.crew.domain.model.Crew;
 import com.triagain.crew.domain.model.CrewMember;
 import com.triagain.crew.domain.vo.ChallengeStatus;
 import com.triagain.crew.domain.vo.CrewCategory;
+import com.triagain.crew.domain.vo.CrewJoinStatus;
 import com.triagain.crew.domain.vo.CrewStatus;
 import com.triagain.crew.domain.vo.CrewVisibility;
 import com.triagain.crew.domain.vo.VerificationType;
@@ -141,7 +142,7 @@ public class CrewJoinSteps {
 				"인증 내용", VerificationType.TEXT, 10, 1, CrewStatus.ACTIVE,
 				LocalDate.now().minusDays(10), LocalDate.now().plusDays(daysLeft), true,
 				inviteCode, LocalDateTime.now(),
-				Crew.DEFAULT_DEADLINE_TIME, null, CrewVisibility.PRIVATE, 0L, List.of()
+				Crew.DEFAULT_DEADLINE_TIME, null, CrewVisibility.PRIVATE, CrewJoinStatus.OPEN, 0L, List.of()
 		);
 		crewRepositoryPort.save(crew);
 		crewRepositoryPort.saveMember(CrewMember.createLeader(creatorId, crewId));

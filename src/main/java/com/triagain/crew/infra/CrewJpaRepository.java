@@ -55,6 +55,11 @@ public interface CrewJpaRepository extends JpaRepository<CrewJpaEntity, String> 
 			+ "WHERE id = :id AND current_members < max_members", nativeQuery = true)
 	int incrementMembersIfNotFull(@Param("id") String id);
 
+	/** 크루장의 가입 상태 열기·닫기 — 가입 상태만 갱신하는 전용 UPDATE (크루 전체 저장은 이 컬럼을 쓰지 않는다) */
+	@Modifying(flushAutomatically = true)
+	@Query(value = "UPDATE crews SET join_status = :status WHERE id = :id", nativeQuery = true)
+	int updateJoinStatus(@Param("id") String id, @Param("status") String status);
+
 	/** 공개 크루 검색 — 키워드/카테고리 필터 + 상태 조건 */
 	@Query("SELECT c FROM CrewJpaEntity c WHERE c.visibility = :visibility "
 			+ "AND (c.status = 'RECRUITING' "

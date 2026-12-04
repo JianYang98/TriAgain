@@ -23,6 +23,7 @@ import com.triagain.common.exception.BusinessException;
 import com.triagain.common.exception.ErrorCode;
 import com.triagain.crew.domain.model.Crew;
 import com.triagain.crew.domain.model.CrewMember;
+import com.triagain.crew.domain.vo.CrewJoinStatus;
 import com.triagain.crew.domain.vo.CrewRole;
 import com.triagain.crew.domain.vo.CrewStatus;
 import com.triagain.crew.domain.vo.CrewVisibility;
@@ -152,7 +153,7 @@ class GetCrewPreviewServiceTest {
 				"인증 내용", VerificationType.TEXT, 10, 1,
 				CrewStatus.RECRUITING, startDate, endDate,
 				true, "ABC123", LocalDateTime.now(),
-				LocalTime.of(23, 59, 59), null, CrewVisibility.PUBLIC, 0L, List.of(leader)
+				LocalTime.of(23, 59, 59), null, CrewVisibility.PUBLIC, CrewJoinStatus.OPEN, 0L, List.of(leader)
 		);
 	}
 
@@ -163,7 +164,7 @@ class GetCrewPreviewServiceTest {
 				"인증 내용", VerificationType.TEXT, 10, 1,
 				CrewStatus.RECRUITING, startDate, endDate,
 				true, "DEF456", LocalDateTime.now(),
-				LocalTime.of(23, 59, 59), null, CrewVisibility.PRIVATE, 0L, List.of(leader)
+				LocalTime.of(23, 59, 59), null, CrewVisibility.PRIVATE, CrewJoinStatus.OPEN, 0L, List.of(leader)
 		);
 	}
 
@@ -175,7 +176,7 @@ class GetCrewPreviewServiceTest {
 				"인증 내용", VerificationType.TEXT, 2, 2,
 				CrewStatus.RECRUITING, startDate, endDate,
 				true, "GHI789", LocalDateTime.now(),
-				LocalTime.of(23, 59, 59), null, CrewVisibility.PUBLIC, 0L, List.of(leader, member)
+				LocalTime.of(23, 59, 59), null, CrewVisibility.PUBLIC, CrewJoinStatus.OPEN, 0L, List.of(leader, member)
 		);
 	}
 }

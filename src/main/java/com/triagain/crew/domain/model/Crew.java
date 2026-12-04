@@ -12,6 +12,7 @@ import com.triagain.common.exception.BusinessException;
 import com.triagain.common.exception.ErrorCode;
 import com.triagain.common.util.IdGenerator;
 import com.triagain.crew.domain.vo.CrewCategory;
+import com.triagain.crew.domain.vo.CrewJoinStatus;
 import com.triagain.crew.domain.vo.CrewStatus;
 import com.triagain.crew.domain.vo.CrewVisibility;
 import com.triagain.crew.domain.vo.VerificationType;
@@ -38,6 +39,7 @@ public class Crew {
 	private final LocalTime deadlineTime;
 	private CrewCategory category;
 	private CrewVisibility visibility;
+	private final CrewJoinStatus joinStatus;
 	private final Long version;
 	private final List<CrewMember> members;
 
@@ -48,7 +50,7 @@ public class Crew {
 				LocalDate endDate, boolean allowLateJoin,
 				String inviteCode, LocalDateTime createdAt,
 				LocalTime deadlineTime, CrewCategory category,
-				CrewVisibility visibility, Long version,
+				CrewVisibility visibility, CrewJoinStatus joinStatus, Long version,
 				List<CrewMember> members) {
 		this.id = id;
 		this.creatorId = creatorId;
@@ -67,6 +69,7 @@ public class Crew {
 		this.deadlineTime = deadlineTime;
 		this.category = category;
 		this.visibility = visibility;
+		this.joinStatus = joinStatus;
 		this.version = version;
 		this.members = new ArrayList<>(members);
 	}
@@ -104,6 +107,7 @@ public class Crew {
 				deadlineTime != null ? deadlineTime : DEFAULT_DEADLINE_TIME,
 				category,
 				visibility != null ? visibility : CrewVisibility.PRIVATE,
+				CrewJoinStatus.OPEN,
 				0L,
 				List.of(leader)
 		);
@@ -117,12 +121,12 @@ public class Crew {
 						LocalDate endDate, boolean allowLateJoin,
 						String inviteCode, LocalDateTime createdAt,
 						LocalTime deadlineTime, CrewCategory category,
-						CrewVisibility visibility, Long version,
+						CrewVisibility visibility, CrewJoinStatus joinStatus, Long version,
 						List<CrewMember> members) {
 		return new Crew(id, creatorId, name, goal, verificationContent, verificationType,
 				maxMembers, currentMembers, status, startDate,
 				endDate, allowLateJoin, inviteCode, createdAt,
-				deadlineTime, category, visibility, version, members);
+				deadlineTime, category, visibility, joinStatus, version, members);
 	}
 
 	/** 가입 상태와 마감만 검증 — 정원·중복 판단 및 멤버 변경 없이 재사용 */
@@ -132,6 +136,19 @@ public class Crew {
 		}
 		if (isJoinDeadlinePassed()) {
 			throw new BusinessException(ErrorCode.CREW_JOIN_DEADLINE_PASSED);
+		}
+	}
+
+	/** 크루장의 가입 상태 열기·닫기 검증 — 단계 → 가입 기한 → 정원 순으로 검사만 하고 상태는 바꾸지 않는다 */
+	public void validateJoinStatusChange() {
+		if (!isJoinableStatus()) {
+			throw new BusinessException(ErrorCode.CREW_NOT_RECRUITING);
+		}
+		if (isJoinDeadlinePassed()) {
+			throw new BusinessException(ErrorCode.CREW_JOIN_DEADLINE_PASSED);
+		}
+		if (isFull()) {
+			throw new BusinessException(ErrorCode.CREW_FULL);
 		}
 	}
 
@@ -386,6 +403,10 @@ public class Crew {
 
 	public CrewVisibility getVisibility() {
 		return visibility;
+	}
+
+	public CrewJoinStatus getJoinStatus() {
+		return joinStatus;
 	}
 
 	public Long getVersion() {

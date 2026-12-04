@@ -30,6 +30,7 @@ import com.triagain.common.scheduler.ChunkProcessor;
 import com.triagain.crew.domain.model.Challenge;
 import com.triagain.crew.domain.model.Crew;
 import com.triagain.crew.domain.vo.ChallengeStatus;
+import com.triagain.crew.domain.vo.CrewJoinStatus;
 import com.triagain.crew.domain.vo.CrewStatus;
 import com.triagain.crew.domain.vo.VerificationType;
 import com.triagain.crew.port.out.ChallengeRepositoryPort;
@@ -186,6 +187,6 @@ class CompleteExpiredCrewsSchedulerTest {
 		return Crew.of(id, "creator-1", "테스트 크루", "목표",
 				"인증 내용", VerificationType.TEXT, 10, 1, CrewStatus.ACTIVE,
 				startDate, endDate, false, "ABC123",
-				LocalDateTime.now(), DEADLINE_TIME, null, null, 0L, Collections.emptyList());
+				LocalDateTime.now(), DEADLINE_TIME, null, null, CrewJoinStatus.OPEN, 0L, Collections.emptyList());
 	}
 }

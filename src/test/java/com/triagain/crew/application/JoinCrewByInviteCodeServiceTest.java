@@ -31,6 +31,7 @@ import com.triagain.common.exception.ErrorCode;
 import com.triagain.crew.application.CrewLockProperties.LockStrategy;
 import com.triagain.crew.domain.model.Crew;
 import com.triagain.crew.domain.model.CrewMember;
+import com.triagain.crew.domain.vo.CrewJoinStatus;
 import com.triagain.crew.domain.vo.CrewRole;
 import com.triagain.crew.domain.vo.CrewStatus;
 import com.triagain.crew.domain.vo.CrewVisibility;
@@ -214,7 +215,8 @@ class JoinCrewByInviteCodeServiceTest {
 	private Crew privateCrew() {
 		return Crew.of("CREW-1", "leader", "크루", "목표", "인증", VerificationType.TEXT, 5, 1,
 			CrewStatus.RECRUITING, LocalDate.now().plusDays(1), LocalDate.now().plusDays(30), false,
-			"ABC123", LocalDateTime.now(), Crew.DEFAULT_DEADLINE_TIME, null, CrewVisibility.PRIVATE, 0L,
+			"ABC123", LocalDateTime.now(), Crew.DEFAULT_DEADLINE_TIME, null, CrewVisibility.PRIVATE,
+			CrewJoinStatus.OPEN, 0L,
 			List.of(CrewMember.createLeader("leader", "CREW-1")));
 	}
 }

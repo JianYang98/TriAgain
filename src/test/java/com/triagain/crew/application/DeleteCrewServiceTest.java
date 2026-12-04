@@ -22,6 +22,7 @@ import com.triagain.common.exception.BusinessException;
 import com.triagain.common.exception.ErrorCode;
 import com.triagain.crew.domain.model.Crew;
 import com.triagain.crew.domain.model.CrewMember;
+import com.triagain.crew.domain.vo.CrewJoinStatus;
 import com.triagain.crew.domain.vo.CrewRole;
 import com.triagain.crew.domain.vo.CrewStatus;
 import com.triagain.crew.domain.vo.VerificationType;
@@ -197,7 +198,7 @@ class DeleteCrewServiceTest {
 			status, LocalDate.now().plusDays(1),
 			LocalDate.now().plusDays(14), true, "ABC123",
 			LocalDateTime.now(), LocalTime.of(23, 59, 59),
-			null, null, 0L, members);
+			null, null, CrewJoinStatus.OPEN, 0L, members);
 	}
 
 	private Crew crewWithLeaderAndMember(String leaderId, String memberId,
@@ -213,6 +214,6 @@ class DeleteCrewServiceTest {
 			status, LocalDate.now().plusDays(1),
 			LocalDate.now().plusDays(14), true, "ABC123",
 			LocalDateTime.now(), LocalTime.of(23, 59, 59),
-			null, null, 0L, List.of(leader, member));
+			null, null, CrewJoinStatus.OPEN, 0L, List.of(leader, member));
 	}
 }

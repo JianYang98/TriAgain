@@ -19,6 +19,9 @@ import org.springframework.web.bind.annotation.RestController;
 import com.triagain.common.auth.AuthenticatedUser;
 import com.triagain.common.response.ApiResponse;
 import com.triagain.crew.domain.vo.CrewCategory;
+import com.triagain.crew.port.in.ChangeJoinStatusUseCase;
+import com.triagain.crew.port.in.ChangeJoinStatusUseCase.ChangeJoinStatusCommand;
+import com.triagain.crew.port.in.ChangeJoinStatusUseCase.ChangeJoinStatusResult;
 import com.triagain.crew.port.in.CreateCrewUseCase;
 import com.triagain.crew.port.in.CreateCrewUseCase.CreateCrewCommand;
 import com.triagain.crew.port.in.CreateCrewUseCase.CreateCrewResult;
@@ -53,6 +56,7 @@ public class CrewController {
 
 	private final CreateCrewUseCase createCrewUseCase;
 	private final EditCrewUseCase editCrewUseCase;
+	private final ChangeJoinStatusUseCase changeJoinStatusUseCase;
 	private final DeleteCrewUseCase deleteCrewUseCase;
 	private final LeaveCrewUseCase leaveCrewUseCase;
 	private final JoinCrewByInviteCodeUseCase joinCrewByInviteCodeUseCase;
@@ -158,6 +162,20 @@ public class CrewController {
 		);
 
 		EditCrewResult result = editCrewUseCase.editCrew(command);
+
+		return ResponseEntity.ok(ApiResponse.ok(result));
+	}
+
+	/** 크루 가입 상태 열기·닫기 API — PATCH /crews/{crewId}/join-status */
+	@PatchMapping("/{crewId}/join-status")
+	public ResponseEntity<ApiResponse<ChangeJoinStatusResult>> changeJoinStatus(
+			@AuthenticatedUser String userId,
+			@PathVariable String crewId,
+			@Valid @RequestBody ChangeJoinStatusRequest request
+	) {
+		ChangeJoinStatusCommand command = new ChangeJoinStatusCommand(userId, crewId, request.joinStatus());
+
+		ChangeJoinStatusResult result = changeJoinStatusUseCase.changeJoinStatus(command);
 
 		return ResponseEntity.ok(ApiResponse.ok(result));
 	}

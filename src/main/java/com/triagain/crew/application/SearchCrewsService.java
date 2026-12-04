@@ -57,6 +57,7 @@ public class SearchCrewsService implements SearchCrewsUseCase {
 				crew.getCurrentMembers(),
 				crew.getMaxMembers(),
 				crew.getStatus(),
+				crew.getJoinStatus(),
 				crew.getStartDate(),
 				crew.getEndDate(),
 				crew.getCreatedAt()

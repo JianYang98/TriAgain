@@ -81,6 +81,7 @@ erDiagram
         varchar_6 invite_code UK
         varchar_20 category "nullable"
         varchar_10 visibility "NOT NULL DEFAULT PRIVATE"
+        varchar_10 join_status "NOT NULL DEFAULT OPEN"
         bigint version "NOT NULL DEFAULT 0"
         timestamp created_at "NOT NULL"
     }
@@ -240,6 +241,7 @@ erDiagram
 | `crews.status` | `RECRUITING`, `ACTIVE`, `COMPLETED` |
 | `crews.category` | `EXERCISE`, `STUDY`, `LIFESTYLE`, `SELF_DEV`, `ETC` |
 | `crews.visibility` | `PUBLIC`, `PRIVATE` |
+| `crews.join_status` | `OPEN`, `CLOSED` |
 | `crews.verification_type` | `TEXT`, `PHOTO` |
 | `crew_members.role` | `LEADER`, `MEMBER` |
 | `challenges.status` | `IN_PROGRESS`, `SUCCESS`, `FAILED`, `ENDED` |

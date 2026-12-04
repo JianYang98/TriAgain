@@ -23,6 +23,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import com.triagain.crew.domain.model.Crew;
 import com.triagain.crew.domain.vo.CrewCategory;
+import com.triagain.crew.domain.vo.CrewJoinStatus;
 import com.triagain.crew.domain.vo.CrewStatus;
 import com.triagain.crew.domain.vo.CrewVisibility;
 import com.triagain.crew.domain.vo.VerificationType;
@@ -157,6 +158,6 @@ class SearchCrewsServiceTest {
 				"인증 내용", VerificationType.TEXT, 10, 1, CrewStatus.RECRUITING,
 				LocalDate.now().plusDays(1), LocalDate.now().plusDays(30), true,
 				"ABC123", LocalDateTime.now(), LocalTime.of(23, 59, 59),
-				category, CrewVisibility.PUBLIC, 0L, Collections.emptyList());
+				category, CrewVisibility.PUBLIC, CrewJoinStatus.OPEN, 0L, Collections.emptyList());
 	}
 }

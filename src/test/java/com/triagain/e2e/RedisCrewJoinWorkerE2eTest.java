@@ -42,6 +42,7 @@ import com.triagain.crew.application.CrewJoinPendingWorker;
 import com.triagain.crew.application.CrewJoinPersistenceService;
 import com.triagain.crew.domain.model.Crew;
 import com.triagain.crew.domain.model.CrewMember;
+import com.triagain.crew.domain.vo.CrewJoinStatus;
 import com.triagain.crew.domain.vo.CrewRole;
 import com.triagain.crew.domain.vo.CrewStatus;
 import com.triagain.crew.domain.vo.CrewVisibility;
@@ -105,7 +106,7 @@ class RedisCrewJoinWorkerE2eTest extends E2eTestBase {
 		crew = Crew.of(IdGenerator.generate("CREW"), "leader", "Worker test", "goal", "text",
 			VerificationType.TEXT, 5, 1, CrewStatus.RECRUITING, LocalDate.now().plusDays(2),
 			LocalDate.now().plusDays(20), true, Crew.generateInviteCode(), LocalDateTime.now(),
-			Crew.DEFAULT_DEADLINE_TIME, null, CrewVisibility.PUBLIC, 0L, List.of());
+			Crew.DEFAULT_DEADLINE_TIME, null, CrewVisibility.PUBLIC, CrewJoinStatus.OPEN, 0L, List.of());
 		repository.save(crew);
 		repository.saveMember(CrewMember.createLeader("leader", crew.getId()));
 		// 미래 시작일 fixture: startup compensation·자정 활성화 대상이 아니며 run 중 다른 writer 없음.

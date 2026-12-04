@@ -54,6 +54,7 @@ class CrewPreviewAssembler {
 				crew.getCreatedAt(),
 				crew.getCategory(),
 				crew.getVisibility(),
+				crew.getJoinStatus(),
 				members,
 				joinBlockedReason == null,
 				joinBlockedReason
