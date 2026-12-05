@@ -17,6 +17,7 @@ import com.triagain.common.scheduler.FailedItem;
 import com.triagain.crew.domain.model.Challenge;
 import com.triagain.crew.domain.model.Crew;
 import com.triagain.crew.domain.vo.ChallengeStatus;
+import com.triagain.crew.domain.vo.CrewJoinStatus;
 import com.triagain.crew.domain.vo.CrewStatus;
 import com.triagain.crew.port.out.ChallengeRepositoryPort;
 import com.triagain.crew.port.out.CrewRepositoryPort;
@@ -81,6 +82,8 @@ public class CompleteExpiredCrewsScheduler {
 		if (crewRepositoryPort.updateStatusIfUnchanged(crewId, CrewStatus.ACTIVE, CrewStatus.COMPLETED) == 0) {
 			return false;
 		}
+		// 종료된 크루는 새 멤버를 받지 않는다. 단계 변경이 1행일 때만 같은 트랜잭션에서 닫는다.
+		crewRepositoryPort.updateJoinStatus(crewId, CrewJoinStatus.CLOSED);
 		for (Challenge challenge : remaining) {
 			challenge.end();
 			challengeRepositoryPort.save(challenge);
