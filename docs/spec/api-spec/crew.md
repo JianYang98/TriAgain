@@ -40,7 +40,7 @@
 | `deadlineTime` | string(time) | 아니요 | 일일 인증 마감 시각 |
 | `category` | string | 예 | `EXERCISE`, `STUDY`, `LIFESTYLE`, `SELF_DEV`, `ETC`; 과거 데이터는 null 가능 |
 | `visibility` | string | 아니요 | `PUBLIC`, `PRIVATE` |
-| `joinStatus` | string | 아니요 | `OPEN`, `CLOSED`. 크루가 새 멤버를 받는 상태 |
+| `joinStatus` | string | 아니요 | `OPEN`, `CLOSED`. 크루가 새 멤버를 받는 상태. 크루가 종료되면 `CLOSED` |
 
 `joinStatus`는 크루 상세, 공개 미리보기, 초대코드 미리보기, 검색 응답과
 `PATCH /crews/{crewId}/join-status` 응답에만 있다. 내 크루 목록·생성·수정 응답에는 없다.
