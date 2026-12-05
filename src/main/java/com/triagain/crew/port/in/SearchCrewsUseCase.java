@@ -5,6 +5,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 import com.triagain.crew.domain.vo.CrewCategory;
+import com.triagain.crew.domain.vo.CrewJoinStatus;
 import com.triagain.crew.domain.vo.CrewStatus;
 import com.triagain.crew.domain.vo.VerificationType;
 
@@ -48,6 +49,7 @@ public interface SearchCrewsUseCase {
 			int currentMembers,
 			int maxMembers,
 			CrewStatus status,
+			CrewJoinStatus joinStatus,
 			LocalDate startDate,
 			LocalDate endDate,
 			LocalDateTime createdAt

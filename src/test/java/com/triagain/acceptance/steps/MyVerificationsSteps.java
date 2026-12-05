@@ -18,6 +18,7 @@ import com.triagain.crew.domain.model.Challenge;
 import com.triagain.crew.domain.model.Crew;
 import com.triagain.crew.domain.vo.ChallengeStatus;
 import com.triagain.crew.domain.vo.CrewCategory;
+import com.triagain.crew.domain.vo.CrewJoinStatus;
 import com.triagain.crew.domain.vo.VerificationType;
 import com.triagain.crew.port.out.ChallengeRepositoryPort;
 import com.triagain.crew.port.out.CrewRepositoryPort;
@@ -170,7 +171,8 @@ public class MyVerificationsSteps {
 				crew.getCurrentMembers(), crew.getStatus(),
 				LocalDate.now().minusDays(daysNeeded), crew.getEndDate(),
 				crew.isAllowLateJoin(), crew.getInviteCode(),
-				crew.getCreatedAt(), crew.getDeadlineTime(), crew.getCategory(), crew.getVisibility(), 0L,
+				crew.getCreatedAt(), crew.getDeadlineTime(), crew.getCategory(), crew.getVisibility(),
+				CrewJoinStatus.OPEN, 0L,
 						crew.getMembers()
 		);
 		crewRepositoryPort.save(updated);

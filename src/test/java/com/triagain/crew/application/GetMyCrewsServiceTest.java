@@ -27,6 +27,7 @@ import com.triagain.crew.domain.model.Challenge;
 import com.triagain.crew.domain.model.Crew;
 import com.triagain.crew.domain.vo.ChallengeStatus;
 import com.triagain.crew.domain.vo.CrewCategory;
+import com.triagain.crew.domain.vo.CrewJoinStatus;
 import com.triagain.crew.domain.vo.CrewStatus;
 import com.triagain.crew.domain.vo.CrewVisibility;
 import com.triagain.crew.domain.vo.VerificationType;
@@ -443,7 +444,7 @@ class GetMyCrewsServiceTest {
 				LocalDate.now().minusDays(1), LocalDate.now().plusDays(5),
 				false, "ABC123", LocalDateTime.now().minusDays(1),
 				LocalTime.of(23, 59, 59), CrewCategory.EXERCISE,
-				CrewVisibility.PRIVATE, 0L, List.of());
+				CrewVisibility.PRIVATE, CrewJoinStatus.OPEN, 0L, List.of());
 	}
 
 	private static Crew recruitingCrew(String crewId, String name) {
@@ -452,7 +453,7 @@ class GetMyCrewsServiceTest {
 				LocalDate.now().plusDays(1), LocalDate.now().plusDays(7),
 				false, "DEF456", LocalDateTime.now(),
 				LocalTime.of(23, 59, 59), CrewCategory.STUDY,
-				CrewVisibility.PRIVATE, 0L, List.of());
+				CrewVisibility.PRIVATE, CrewJoinStatus.OPEN, 0L, List.of());
 	}
 
 	private static Crew completedCrew(String crewId, String name) {
@@ -461,6 +462,6 @@ class GetMyCrewsServiceTest {
 				LocalDate.now().minusDays(14), LocalDate.now().minusDays(1),
 				false, "GHI789", LocalDateTime.now().minusDays(14),
 				LocalTime.of(23, 59, 59), CrewCategory.EXERCISE,
-				CrewVisibility.PRIVATE, 0L, List.of());
+				CrewVisibility.PRIVATE, CrewJoinStatus.OPEN, 0L, List.of());
 	}
 }

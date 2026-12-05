@@ -24,6 +24,7 @@ import com.triagain.common.exception.BusinessException;
 import com.triagain.common.exception.ErrorCode;
 import com.triagain.crew.domain.model.Crew;
 import com.triagain.crew.domain.model.CrewMember;
+import com.triagain.crew.domain.vo.CrewJoinStatus;
 import com.triagain.crew.domain.vo.CrewRole;
 import com.triagain.crew.domain.vo.CrewStatus;
 import com.triagain.crew.domain.vo.VerificationType;
@@ -75,7 +76,7 @@ class LeaveCrewServiceTest {
 			LocalDate.now().plusDays(1),
 			LocalDate.now().plusDays(14), true, "ABC123",
 			LocalDateTime.now(), LocalTime.of(23, 59, 59),
-			null, null, 0L, List.of(solo));
+			null, null, CrewJoinStatus.OPEN, 0L, List.of(solo));
 		given(crewRepositoryPort.findByIdWithLock("CREW-1"))
 			.willReturn(Optional.of(crew));
 		given(crewRepositoryPort.save(crew)).willReturn(crew);
@@ -197,7 +198,7 @@ class LeaveCrewServiceTest {
 			LocalDate.now().minusDays(20),
 			LocalDate.now().minusDays(1), true, "ABC123",
 			LocalDateTime.now(), LocalTime.of(23, 59, 59),
-			null, null, 0L, List.of(leader, member));
+			null, null, CrewJoinStatus.OPEN, 0L, List.of(leader, member));
 		given(crewRepositoryPort.findByIdWithLock("CREW-1"))
 			.willReturn(Optional.of(crew));
 		given(challengeRepositoryPort
@@ -223,7 +224,7 @@ class LeaveCrewServiceTest {
 			CrewStatus.RECRUITING, LocalDate.now().plusDays(1),
 			LocalDate.now().plusDays(14), true, "ABC123",
 			LocalDateTime.now(), LocalTime.of(23, 59, 59),
-			null, null, 0L, List.of(leader));
+			null, null, CrewJoinStatus.OPEN, 0L, List.of(leader));
 	}
 
 	private static Crew recruitingCrewWithLeaderAndMember(
@@ -237,7 +238,7 @@ class LeaveCrewServiceTest {
 			CrewStatus.RECRUITING, LocalDate.now().plusDays(1),
 			LocalDate.now().plusDays(14), true, "ABC123",
 			LocalDateTime.now(), LocalTime.of(23, 59, 59),
-			null, null, 0L, List.of(leader, member));
+			null, null, CrewJoinStatus.OPEN, 0L, List.of(leader, member));
 	}
 
 	private static Crew activeCrewWithLeaderAndMember(
@@ -251,6 +252,6 @@ class LeaveCrewServiceTest {
 			CrewStatus.ACTIVE, LocalDate.now().minusDays(1),
 			LocalDate.now().plusDays(13), true, "ABC123",
 			LocalDateTime.now(), LocalTime.of(23, 59, 59),
-			null, null, 0L, List.of(leader, member));
+			null, null, CrewJoinStatus.OPEN, 0L, List.of(leader, member));
 	}
 }

@@ -34,7 +34,7 @@
 | 도메인 | 파일 | 주요 엔드포인트 |
 |--------|------|-----------------|
 | 인증/유저 | [`api-spec/auth-user.md`](api-spec/auth-user.md) | POST /auth/kakao · signup · apple · apple-signup · refresh · logout, GET /users/me, PATCH /users/me/nickname · fcm-token, 프로필 이미지 업로드·확정, DELETE /users/me |
-| 크루 | [`api-spec/crew.md`](api-spec/crew.md) | GET /crews/{id}/feed · my-verifications, GET /crews/invite/{code} · {id}/preview, POST /crews/join, GET /crews/{id}, POST /crews, GET /crews, PATCH·DELETE /crews/{id}, DELETE /crews/{id}/members/me, GET /crews/search, POST /crews/{id}/join, GET /invite/{code} |
+| 크루 | [`api-spec/crew.md`](api-spec/crew.md) | GET /crews/{id}/feed · my-verifications, GET /crews/invite/{code} · {id}/preview, POST /crews/join, GET /crews/{id}, POST /crews, GET /crews, PATCH·DELETE /crews/{id}, PATCH /crews/{id}/join-status, DELETE /crews/{id}/members/me, GET /crews/search, POST /crews/{id}/join, GET /invite/{code} |
 | 인증 업로드 | [`api-spec/verification.md`](api-spec/verification.md) | POST /upload-sessions, GET /upload-sessions/{id} *(구현 대기)* · {id}/events (SSE), POST /verifications, DELETE /verifications/{id}, PATCH /verifications/{id}, PUT·DELETE /verifications/{id}/reactions (Support Context) |
 | 알림 | [`api-spec/notification.md`](api-spec/notification.md) | GET /notifications · unread-count, PATCH /notifications/{id}/read · read-all, DELETE /notifications |
 | 습관·솔로 | [`api-spec/habit.md`](api-spec/habit.md) | POST /habits, GET /habits · archived, PATCH /habits/{id}, POST /habits/{id}/end · pause · resume · cycles · verifications, DELETE cycles/current |

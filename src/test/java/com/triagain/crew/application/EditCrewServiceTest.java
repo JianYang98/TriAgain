@@ -21,6 +21,7 @@ import com.triagain.common.exception.BusinessException;
 import com.triagain.common.exception.ErrorCode;
 import com.triagain.crew.domain.model.Crew;
 import com.triagain.crew.domain.model.CrewMember;
+import com.triagain.crew.domain.vo.CrewJoinStatus;
 import com.triagain.crew.domain.vo.CrewRole;
 import com.triagain.crew.domain.vo.CrewStatus;
 import com.triagain.crew.domain.vo.VerificationType;
@@ -166,7 +167,8 @@ class EditCrewServiceTest {
 		return Crew.of("CREW-1", leaderId, "테스트 크루", "목표", "인증 내용",
 				VerificationType.TEXT, 10, 1, CrewStatus.RECRUITING,
 				LocalDate.now().plusDays(1), LocalDate.now().plusDays(14), true,
-				"ABC123", LocalDateTime.now(), LocalTime.of(23, 59, 59), null, null, 0L, List.of(leader));
+				"ABC123", LocalDateTime.now(), LocalTime.of(23, 59, 59), null, null,
+				CrewJoinStatus.OPEN, 0L, List.of(leader));
 	}
 
 	private Crew recruitingCrewWithLeaderAndMember(String leaderId, String memberId) {
@@ -175,6 +177,7 @@ class EditCrewServiceTest {
 		return Crew.of("CREW-1", leaderId, "테스트 크루", "목표", "인증 내용",
 				VerificationType.TEXT, 10, 2, CrewStatus.RECRUITING,
 				LocalDate.now().plusDays(1), LocalDate.now().plusDays(14), true,
-				"ABC123", LocalDateTime.now(), LocalTime.of(23, 59, 59), null, null, 0L, List.of(leader, member));
+				"ABC123", LocalDateTime.now(), LocalTime.of(23, 59, 59), null, null,
+				CrewJoinStatus.OPEN, 0L, List.of(leader, member));
 	}
 }

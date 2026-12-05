@@ -79,6 +79,7 @@ public class JoinCrewByInviteCodeService
 		if (updated == 0) {
 			return null;
 		}
+		crewRepositoryPort.closeJoinIfFull(crew.getId());
 		crewRepositoryPort.saveMember(member);
 
 		return buildResult(crew, member);
@@ -87,18 +88,19 @@ public class JoinCrewByInviteCodeService
 	private JoinByInviteCodeResult doJoin(Crew crew, String userId) {
 		CrewMember member = crew.addMember(userId);
 		crewRepositoryPort.save(crew);
+		crewRepositoryPort.closeJoinIfFull(crew.getId());
 		crewRepositoryPort.saveMember(member);
 		return buildResult(crew, member);
 	}
 
-	/** 조건부 원자적 UPDATE 가입(초대코드 경로) — 정원=DB predicate, 중복=유니크 제약, isPublic 검증 없음(초대코드는 비공개 우회 의도) */
+	/** 조건부 원자적 UPDATE 가입(초대코드 경로) — 정원·가입 상태·단계=DB predicate, 중복=유니크 제약, isPublic 검증 없음(초대코드는 비공개 우회 의도) */
 	private JoinByInviteCodeResult doJoinConditional(
 			JoinByInviteCodeCommand command) {
 		Crew crew = crewRepositoryPort.findByInviteCode(command.inviteCode())
 			.orElseThrow(() -> new BusinessException(ErrorCode.INVALID_INVITE_CODE));
 		CrewMember member = crew.addMemberSkipCapacityCheck(command.userId());
-		if (crewRepositoryPort.incrementMembersIfNotFull(crew.getId()) == 0) {
-			throw new BusinessException(ErrorCode.CREW_FULL);
+		if (crewRepositoryPort.incrementMembersIfOpen(crew.getId()) == 0) {
+			throw CrewJoinRejection.resolve(crewRepositoryPort, crew.getId());
 		}
 		try {
 			// 이 경로에서 기대되는 유일한 무결성 위반은 (crew_id, user_id) 유니크 제약뿐임

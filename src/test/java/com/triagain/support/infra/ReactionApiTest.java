@@ -19,6 +19,7 @@ import com.triagain.common.util.IdGenerator;
 import com.triagain.crew.domain.model.Crew;
 import com.triagain.crew.domain.model.CrewMember;
 import com.triagain.crew.domain.vo.CrewCategory;
+import com.triagain.crew.domain.vo.CrewJoinStatus;
 import com.triagain.crew.domain.vo.CrewStatus;
 import com.triagain.crew.domain.vo.CrewVisibility;
 import com.triagain.crew.domain.vo.VerificationType;
@@ -241,7 +242,7 @@ class ReactionApiTest extends ReactionIntegrationTestBase {
 				VerificationType.TEXT, 10, 1, CrewStatus.ACTIVE,
 				LocalDate.now(), LocalDate.now().plusDays(3), false,
 				Crew.generateInviteCode(), LocalDateTime.now(), LocalTime.of(23, 59, 59),
-				CrewCategory.ETC, CrewVisibility.PRIVATE, 0L, List.of());
+				CrewCategory.ETC, CrewVisibility.PRIVATE, CrewJoinStatus.OPEN, 0L, List.of());
 		crewRepositoryPort.save(crew);
 		crewRepositoryPort.saveMember(CrewMember.createLeader(userId, crewId));
 		return crewId;

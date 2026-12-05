@@ -22,6 +22,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import com.triagain.common.util.IdGenerator;
 import com.triagain.crew.domain.model.Crew;
 import com.triagain.crew.domain.model.CrewMember;
+import com.triagain.crew.domain.vo.CrewJoinStatus;
 import com.triagain.crew.domain.vo.CrewStatus;
 import com.triagain.crew.domain.vo.CrewVisibility;
 import com.triagain.crew.domain.vo.VerificationType;
@@ -93,7 +94,8 @@ class NotificationTargetQueryAdapterIntegrationTest {
 		Crew crew = Crew.of(crewId, memberUserId, "리마인더 테스트 크루", "목표", "인증 내용",
 				VerificationType.TEXT, 10, 1, CrewStatus.ACTIVE,
 				LocalDate.now().minusDays(10), LocalDate.now().plusDays(30), true,
-				Crew.generateInviteCode(), LocalDateTime.now(), DEADLINE, null, CrewVisibility.PRIVATE, 0L, List.of());
+				Crew.generateInviteCode(), LocalDateTime.now(), DEADLINE, null, CrewVisibility.PRIVATE,
+				CrewJoinStatus.OPEN, 0L, List.of());
 		crewRepositoryPort.save(crew);
 		crewRepositoryPort.saveMember(CrewMember.createLeader(memberUserId, crewId));
 		return crewId;

@@ -54,6 +54,7 @@ class CrewPreviewAssembler {
 				crew.getCreatedAt(),
 				crew.getCategory(),
 				crew.getVisibility(),
+				crew.getJoinStatus(),
 				members,
 				joinBlockedReason == null,
 				joinBlockedReason
@@ -76,6 +77,9 @@ class CrewPreviewAssembler {
 		}
 		if (crew.isJoinDeadlinePassed()) {
 			return "CREW_JOIN_DEADLINE_PASSED";
+		}
+		if (!crew.isJoinOpen()) {
+			return "JOIN_CLOSED";
 		}
 		return null;
 	}

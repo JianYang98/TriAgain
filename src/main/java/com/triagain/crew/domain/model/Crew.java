@@ -12,6 +12,7 @@ import com.triagain.common.exception.BusinessException;
 import com.triagain.common.exception.ErrorCode;
 import com.triagain.common.util.IdGenerator;
 import com.triagain.crew.domain.vo.CrewCategory;
+import com.triagain.crew.domain.vo.CrewJoinStatus;
 import com.triagain.crew.domain.vo.CrewStatus;
 import com.triagain.crew.domain.vo.CrewVisibility;
 import com.triagain.crew.domain.vo.VerificationType;
@@ -38,6 +39,7 @@ public class Crew {
 	private final LocalTime deadlineTime;
 	private CrewCategory category;
 	private CrewVisibility visibility;
+	private final CrewJoinStatus joinStatus;
 	private final Long version;
 	private final List<CrewMember> members;
 
@@ -48,7 +50,7 @@ public class Crew {
 				LocalDate endDate, boolean allowLateJoin,
 				String inviteCode, LocalDateTime createdAt,
 				LocalTime deadlineTime, CrewCategory category,
-				CrewVisibility visibility, Long version,
+				CrewVisibility visibility, CrewJoinStatus joinStatus, Long version,
 				List<CrewMember> members) {
 		this.id = id;
 		this.creatorId = creatorId;
@@ -67,6 +69,7 @@ public class Crew {
 		this.deadlineTime = deadlineTime;
 		this.category = category;
 		this.visibility = visibility;
+		this.joinStatus = joinStatus;
 		this.version = version;
 		this.members = new ArrayList<>(members);
 	}
@@ -104,6 +107,7 @@ public class Crew {
 				deadlineTime != null ? deadlineTime : DEFAULT_DEADLINE_TIME,
 				category,
 				visibility != null ? visibility : CrewVisibility.PRIVATE,
+				CrewJoinStatus.OPEN,
 				0L,
 				List.of(leader)
 		);
@@ -117,16 +121,35 @@ public class Crew {
 						LocalDate endDate, boolean allowLateJoin,
 						String inviteCode, LocalDateTime createdAt,
 						LocalTime deadlineTime, CrewCategory category,
-						CrewVisibility visibility, Long version,
+						CrewVisibility visibility, CrewJoinStatus joinStatus, Long version,
 						List<CrewMember> members) {
 		return new Crew(id, creatorId, name, goal, verificationContent, verificationType,
 				maxMembers, currentMembers, status, startDate,
 				endDate, allowLateJoin, inviteCode, createdAt,
-				deadlineTime, category, visibility, version, members);
+				deadlineTime, category, visibility, joinStatus, version, members);
 	}
 
-	/** 가입 상태와 마감만 검증 — 정원·중복 판단 및 멤버 변경 없이 재사용 */
+	/**
+	 * 단계·기한·가입 상태만 검증 — 정원·중복 판단 및 멤버 변경 없이 재사용.
+	 * 가입 상태는 닫혀 있고 자리가 남았을 때만 거절한다(꽉 찬 크루는 정원 오류 CR002가 맡는다).
+	 */
 	public void validateJoinable() {
+		validateJoinStageAndDeadline();
+		if (joinStatus == CrewJoinStatus.CLOSED && !isFull()) {
+			throw new BusinessException(ErrorCode.CREW_JOIN_CLOSED);
+		}
+	}
+
+	/** 크루장의 가입 상태 열기·닫기 검증 — 단계 → 가입 기한 → 정원 순으로 검사만 하고 상태는 바꾸지 않는다 */
+	public void validateJoinStatusChange() {
+		validateJoinStageAndDeadline();
+		if (isFull()) {
+			throw new BusinessException(ErrorCode.CREW_FULL);
+		}
+	}
+
+	/** 가입 단계(CR003)와 가입 기한(CR008) 검증 — 가입·열기·닫기가 같은 순서로 먼저 거치는 공통 관문 */
+	private void validateJoinStageAndDeadline() {
 		if (!isJoinableStatus()) {
 			throw new BusinessException(ErrorCode.CREW_NOT_RECRUITING);
 		}
@@ -135,7 +158,7 @@ public class Crew {
 		}
 	}
 
-	/** 조건부 UPDATE 전략용 멤버 추가 — 정원은 DB predicate, 상태·마감·중복은 도메인에서 검증 */
+	/** 조건부 UPDATE 전략용 멤버 추가 — 정원은 DB predicate, 단계·기한·가입 상태·중복은 도메인에서 검증 */
 	public CrewMember addMemberSkipCapacityCheck(String userId) {
 		return addMemberForConditional(userId, false);
 	}
@@ -159,7 +182,7 @@ public class Crew {
 		return member;
 	}
 
-	/** 멤버 추가 — 정원·상태·마감일 검증 후 멤버 등록 */
+	/** 멤버 추가 — 정원·단계·기한·가입 상태 검증 후 멤버 등록 */
 	public CrewMember addMember(String userId) {
 		if (isFull()) {
 			throw new BusinessException(ErrorCode.CREW_FULL);
@@ -261,6 +284,11 @@ public class Crew {
 			return true;
 		}
 		return status == CrewStatus.ACTIVE && allowLateJoin;
+	}
+
+	/** 가입 상태가 열려 있는지 확인 — 미리보기 가입 불가 사유 계산에 사용 */
+	public boolean isJoinOpen() {
+		return this.joinStatus == CrewJoinStatus.OPEN;
 	}
 
 	/** 참여 마감 여부 확인 — 시작일 이후 늦은 참여 차단에 사용 */
@@ -386,6 +414,10 @@ public class Crew {
 
 	public CrewVisibility getVisibility() {
 		return visibility;
+	}
+
+	public CrewJoinStatus getJoinStatus() {
+		return joinStatus;
 	}
 
 	public Long getVersion() {

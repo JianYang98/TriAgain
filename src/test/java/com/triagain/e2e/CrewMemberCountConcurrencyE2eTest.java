@@ -38,6 +38,7 @@ import com.triagain.crew.domain.model.Challenge;
 import com.triagain.crew.domain.model.Crew;
 import com.triagain.crew.domain.model.CrewMember;
 import com.triagain.crew.domain.vo.ChallengeStatus;
+import com.triagain.crew.domain.vo.CrewJoinStatus;
 import com.triagain.crew.domain.vo.CrewStatus;
 import com.triagain.crew.domain.vo.CrewVisibility;
 import com.triagain.crew.domain.vo.VerificationType;
@@ -226,7 +227,7 @@ class CrewMemberCountConcurrencyE2eTest extends E2eTestBase {
 		Crew crew = Crew.of(id, LEADER, "경합 크루", "목표", "인증 내용", VerificationType.TEXT, 10, count,
 				status, endDate.isBefore(LocalDate.now()) ? endDate.minusDays(7) : LocalDate.now(), endDate,
 				true, Crew.generateInviteCode(), LocalDateTime.now(), Crew.DEFAULT_DEADLINE_TIME,
-				null, CrewVisibility.PUBLIC, 0L, List.of());
+				null, CrewVisibility.PUBLIC, CrewJoinStatus.OPEN, 0L, List.of());
 		repository.save(crew);
 		repository.saveMember(CrewMember.createLeader(LEADER, id));
 		for (int index = 1; index < count; index++) {
