@@ -205,13 +205,102 @@
       "description": "풀별 지표입니다. Active·Idle·Max는 커넥션 수입니다. Pending은 커넥션을 기다리는 스레드 수입니다."
     },
     {
+      "id": 22,
+      "title": "Tomcat Connections",
+      "type": "timeseries",
+      "description": "Tomcat 서비스 커넥터의 연결 슬롯 사용량입니다. 열린 TCP 연결과 다음 연결을 수락하기 위해 Tomcat이 예약한 슬롯 1개가 포함될 수 있습니다.",
+      "gridPos": {
+        "h": 8,
+        "w": 18,
+        "x": 0,
+        "y": 24
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 0,
+          "min": 0,
+          "custom": {
+            "axisLabel": "연결 수",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "tomcat_connections_current_connections{application=\"triagain\", name=\"http-nio-8080\"}",
+          "legendFormat": "열린 TCP 연결",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "PBFA97CFB590B2093"
+          },
+          "interval": "1s"
+        }
+      ]
+    },
+    {
+      "id": 23,
+      "title": "Tomcat Connection Limit",
+      "type": "stat",
+      "description": "선택한 구간에 수집된 Tomcat 서비스 커넥터의 설정상 최대 동시 연결 수입니다.",
+      "gridPos": {
+        "h": 8,
+        "w": 6,
+        "x": 18,
+        "y": 24
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "none",
+        "graphMode": "none",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "tomcat_connections_config_max_connections{application=\"triagain\", name=\"http-nio-8080\"}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "PBFA97CFB590B2093"
+          },
+          "interval": "1s"
+        }
+      ]
+    },
+    {
       "title": "HikariCP Acquire Latency",
       "type": "timeseries",
       "gridPos": {
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 24
+        "y": 32
       },
       "fieldConfig": {
         "defaults": {
@@ -315,7 +404,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 24
+        "y": 32
       }
     },
     {
@@ -428,7 +517,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 32
+        "y": 40
       },
       "fieldConfig": {
         "defaults": {
@@ -490,7 +579,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 40
+        "y": 48
       }
     },
     {
@@ -531,7 +620,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 40
+        "y": 48
       }
     },
     {
@@ -542,7 +631,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 48
+        "y": 56
       },
       "panels": [
         {
@@ -552,7 +641,7 @@
             "h": 8,
             "w": 12,
             "x": 0,
-            "y": 49
+            "y": 57
           },
           "fieldConfig": {
             "defaults": {
@@ -589,7 +678,7 @@
             "h": 8,
             "w": 12,
             "x": 12,
-            "y": 49
+            "y": 57
           },
           "fieldConfig": {
             "defaults": {
@@ -637,7 +726,7 @@
             "h": 8,
             "w": 12,
             "x": 0,
-            "y": 57
+            "y": 65
           },
           "description": "node_exporter (I5 ◐). CPU 평균 비율. 정본은 mpstat.log·vmstat.log.",
           "fieldConfig": {
@@ -666,7 +755,7 @@
             "h": 8,
             "w": 12,
             "x": 12,
-            "y": 57
+            "y": 65
           },
           "fieldConfig": {
             "defaults": {
@@ -702,7 +791,7 @@
             "h": 8,
             "w": 12,
             "x": 0,
-            "y": 65
+            "y": 73
           },
           "description": "왼쪽 축 bytes = SwapTotal-SwapFree, 오른쪽 축 pages/s = rate(pswpin|pswpout[5s]).",
           "fieldConfig": {
@@ -764,7 +853,7 @@
             "h": 8,
             "w": 12,
             "x": 12,
-            "y": 65
+            "y": 73
           },
           "fieldConfig": {
             "defaults": {
@@ -793,7 +882,7 @@
             "h": 8,
             "w": 24,
             "x": 0,
-            "y": 73
+            "y": 81
           },
           "fieldConfig": {
             "defaults": {
