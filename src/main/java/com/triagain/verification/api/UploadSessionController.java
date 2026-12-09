@@ -14,10 +14,12 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import com.triagain.common.auth.AuthenticatedUser;
 import com.triagain.common.response.ApiResponse;
+import com.triagain.verification.domain.vo.UploadSessionStatus;
 import com.triagain.verification.port.in.CreateUploadSessionUseCase;
 import com.triagain.verification.port.in.CreateUploadSessionUseCase.CreateUploadSessionCommand;
 import com.triagain.verification.port.in.CreateUploadSessionUseCase.UploadSessionResult;
 import com.triagain.verification.port.in.SubscribeUploadSessionUseCase;
+import com.triagain.verification.port.in.UploadSessionQueryUseCase;
 
 import lombok.RequiredArgsConstructor;
 
@@ -27,6 +29,7 @@ public class UploadSessionController {
 
 	private final CreateUploadSessionUseCase createUploadSessionUseCase;
 	private final SubscribeUploadSessionUseCase subscribeUploadSessionUseCase;
+	private final UploadSessionQueryUseCase uploadSessionQueryUseCase;
 
 	@PostMapping("/upload-sessions")
 	public ResponseEntity<ApiResponse<UploadSessionResult>> createUploadSession(
@@ -45,6 +48,16 @@ public class UploadSessionController {
 		UploadSessionResult result = createUploadSessionUseCase.createUploadSession(command);
 
 		return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok(result));
+	}
+
+	/** 본인 업로드 세션의 상태를 조회한다 — SSE 완료 알림을 받지 못한 경우 사용 */
+	@GetMapping("/upload-sessions/{id}")
+	public ResponseEntity<ApiResponse<UploadSessionStatusResponse>> getUploadSessionStatus(
+			@AuthenticatedUser String userId,
+			@PathVariable Long id
+	) {
+		UploadSessionStatus status = uploadSessionQueryUseCase.getOwnedStatusOrThrow(id, userId);
+		return ResponseEntity.ok(ApiResponse.ok(new UploadSessionStatusResponse(id, status)));
 	}
 
 	/** SSE 구독 — 클라이언트가 업로드 완료 이벤트를 실시간 수신 */
