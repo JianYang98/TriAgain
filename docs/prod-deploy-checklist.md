@@ -195,6 +195,7 @@ main에도 변경이 반영되어야 나타난다. develop → main PR은 기존
 - [ ] `/internal/**`에 네트워크/WAF/rate-limit 등 추가 접근 제한이 필요한지 결정
 - [ ] Swagger·OpenAPI 운영 공개 유지 여부 결정
 - [ ] SSE JWT 인증·세션 소유권 확인 구현 전 공개 경로 위험 수용 여부 확인
+- [ ] 크루·습관 사진 인증에서 SSE를 받지 못했을 때 상태 조회로 완료를 확인하는지 검증
 - [ ] nginx/ALB가 `X-Forwarded-Proto`, `X-Forwarded-Host`를 올바르게 전달하는지 확인
 - [ ] Flutter Web 또는 브라우저 클라이언트를 제공할 때만 Spring·S3 CORS 허용 origin 확정
 

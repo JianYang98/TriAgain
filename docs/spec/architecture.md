@@ -57,7 +57,7 @@ flowchart TB
     S3 -->|"ObjectCreated"| Lambda
     Lambda -->|"PUT /internal/upload-sessions/complete"| Security
     Verification -->|"SSE 현재 구현"| Flutter
-    Flutter -.->|"GET 상태 폴링 계약·구현 대기"| Verification
+    Flutter -->|"GET 상태 폴링 (세션 소유자)"| Verification
     User --> Social
     Support --> FCM
     App --> PG
@@ -212,7 +212,7 @@ Spring ApplicationEvent는 현재 프로세스 안에서만 동작하며 메시�
 
 ### 확정 계약과 구현 공백
 
-- `GET /upload-sessions/{id}`는 JWT 인증·소유자 전용 계약이 확정됐지만 Controller 구현이 없다.
+- `GET /upload-sessions/{id}`는 JWT로 인증된 세션 소유자에게만 상태를 반환한다.
 - SSE도 JWT 인증·소유자 전용으로 계약을 바꿨지만 현재 Security와 Controller는 적용 전이다.
 - `SseEmitterAdapter`는 `Map<sessionId, emitter>` 하나만 저장하므로 같은 세션의 재연결·다중 연결이
   이전 emitter를 덮어쓴다.
@@ -232,11 +232,15 @@ sequenceDiagram
     BE-->>FE: presignedUrl, uploadSessionId
     FE->>BE: SSE 구독 (현재 구현)
     FE->>S3: PUT image
-    S3->>L: ObjectCreated
-    L->>BE: PUT /internal/upload-sessions/complete?imageKey=...
-    BE->>BE: PENDING → COMPLETED
-    BE-->>FE: SSE completed
-    FE-->>BE: GET /upload-sessions/{id} 2초 폴링 (구현 대기)
+    par Lambda 완료 처리와 SSE
+        S3->>L: ObjectCreated:Put
+        L->>BE: PUT /internal/upload-sessions/complete?imageKey=...
+        BE->>BE: PENDING → COMPLETED
+        BE-->>FE: SSE completed
+    and S3 PUT 후 상태 조회
+        FE->>BE: GET /upload-sessions/{id} (2초 간격)
+        BE-->>FE: PENDING / COMPLETED / EXPIRED
+    end
     FE->>BE: POST /verifications
 ```
 
@@ -292,7 +296,7 @@ sequenceDiagram
 | 패키지 의존 순환 | 세 쌍 이상의 양방향 컴파일 의존 존재 | 모듈 분리 필요 시 방향 재설계 |
 | Moderation | 기반 코드만 있고 사용자 호출 경로 없음 | 기능 착수 시 현재 Adapter 경계부터 재검증 |
 | SSE | 공개·소유권 미검증·단일 emitter | 확정 API 계약에 맞춰 구현 |
-| 폴링 | 계약만 있고 Controller 없음 | 상태 조회 API 구현 |
+| 폴링 | 인증된 세션 소유자가 상태 조회 | 배포 후 SSE 미수신 시 앱의 완료 확인 검증 |
 | FCM | 코드 존재, 환경 설정에 따라 NoOp | 운영 `FIREBASE_ENABLED`와 자격증명 확인 |
 | AWS 운영 | retry·DLQ·경보 값을 저장소에서 확정 불가 | 배포 환경에서 확인 |
 | Redis 가입 | 단일 worker의 DB 멱등 반영·commit 뒤 ACK, 실패 시 중단. 같은 run 재기동 시 startup recovery | 전략 handoff·retry·reconciliation |

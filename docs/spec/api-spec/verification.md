@@ -518,21 +518,17 @@ Content-Type: application/json
 
 ### GET /upload-sessions/{id} (업로드 세션 상태 조회)
 
-> ⚠️ **계약 확정·구현 대기.** 아래는 목표 계약이며 **현재 백엔드에 이 라우트가 없다**
-> (`UploadSessionController`에는 `POST /upload-sessions`와 `GET /upload-sessions/{id}/events` 두 개만 존재).
-> 지금 호출하면 아래 에러표의 `404 V004` 봉투가 아니라 **라우트 미존재 404**가 돌아온다.
-> 응용 계층 `UploadSessionQueryService.findByIdAndUserId(id, userId)`는 이미 소유권 필터를 포함해 존재한다.
-
 SSE 이벤트 누락·연결 실패에 대비해 업로드 세션의 현재 상태를 조회하는 폴링 API.
 **호출 순서** — 클라이언트는 S3 업로드 **전에** SSE를 구독하고, **S3 업로드 후** 이 API의 2초 간격 폴링을 시작한다.
 두 채널 중 먼저 `COMPLETED` 또는 `EXPIRED`를 확인한 결과를 사용하고 나머지 대기를 종료한다.
 
-**인증:** 필요 (본인이 생성한 업로드 세션만 조회 가능) — 목표 계약
+**인증:** 필요 (본인이 생성한 업로드 세션만 조회 가능)
 
 **요청 (Request)**
 ```http
 GET /upload-sessions/123 HTTP/1.1
 Authorization: Bearer <token>
+Accept: application/json
 ```
 
 **파라미터:**
@@ -557,7 +553,8 @@ Authorization: Bearer <token>
 **에러 응답**
 | HTTP | 코드 | 메시지 | 설명 |
 |------|------|--------|------|
-| 401 | A003 | 로그인이 필요합니다. | 인증 토큰 없음·만료 |
+| 400 | C001 | 잘못된 입력값입니다. | Long으로 변환할 수 없는 세션 ID |
+| 401 | A003 | 인증이 필요합니다. | 인증 토큰 없음·만료 |
 | 404 | V004 | 업로드 세션을 찾을 수 없습니다. | 세션이 없거나 요청자 소유가 아님 |
 
 ---
@@ -600,7 +597,7 @@ data: COMPLETED
 
 **제약 사항:**
 - SSE 타임아웃: 60초
-- 클라이언트는 SSE 이벤트 누락·연결 실패에 대비해 `GET /upload-sessions/{id}`를 **S3 업로드 후** 2초 간격으로 병렬 폴링한다 (해당 API는 구현 대기)
+- 클라이언트는 SSE 이벤트 누락·연결 실패에 대비해 `GET /upload-sessions/{id}`를 **S3 업로드 후** 2초 간격으로 병렬 폴링한다
 - SSE와 폴링 중 먼저 `COMPLETED` 또는 `EXPIRED`를 확인한 결과를 사용하고 나머지 대기를 종료한다
 
 ---
