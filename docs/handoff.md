@@ -145,12 +145,19 @@ sequenceDiagram
     BE-->>FE: presignedUrl + uploadSessionId
     FE->>BE: SSE 구독 (현재 구현)
     FE->>S3: PUT image
-    S3->>L: ObjectCreated:Put
-    L->>BE: PUT /internal/upload-sessions/complete?imageKey=...
-    BE->>BE: PENDING → COMPLETED
-    BE-->>FE: upload-complete SSE
-    FE-->>BE: GET /upload-sessions/{id} 2초 폴링 (계약 확정·구현 대기)
-    FE->>BE: POST /verifications
+    par Lambda 완료 처리와 SSE
+        S3->>L: ObjectCreated:Put
+        L->>BE: PUT /internal/upload-sessions/complete?imageKey=...
+        BE->>BE: PENDING → COMPLETED
+        BE-->>FE: upload-complete SSE
+    and S3 PUT 후 상태 조회
+        FE->>BE: GET /upload-sessions/{id} (2초 간격, Bearer)
+        BE-->>FE: PENDING / COMPLETED / EXPIRED
+    end
+    Note over FE,BE: SSE와 폴링 중 먼저 COMPLETED 또는 EXPIRED를 확인한 결과를 사용하고, 나머지 대기는 종료한다
+    opt COMPLETED 확인
+        FE->>BE: POST /verifications
+    end
 ```
 
 - UploadSession 상태는 `PENDING`, `COMPLETED`, `EXPIRED`다. `USED` 상태는 없다.
@@ -166,11 +173,10 @@ sequenceDiagram
 ### 우선 해결 제안
 
 1. SSE JWT 인증·UploadSession 소유권 검증
-2. `GET /upload-sessions/{id}` 상태 폴링 API 구현
-3. SHA 이미지 배포와 health 실패 자동 rollback
-4. 추적 가능한 안전한 `application-local.yml` 정리
+2. SHA 이미지 배포와 health 실패 자동 rollback
+3. 추적 가능한 안전한 `application-local.yml` 정리
 
-SSE와 폴링은 같은 소유권 검증을 공유해야 한다. 현재 SSE는 운영에서도 `permitAll`이고 세션 ID당
+폴링은 인증된 세션 소유자에게만 상태를 반환한다. 현재 SSE는 운영에서도 `permitAll`이고 세션 ID당
 emitter 하나만 저장하므로 타인의 구독과 emitter 덮어쓰기 가능성이 있다.
 
 ### 확인된 도메인·구현 차이

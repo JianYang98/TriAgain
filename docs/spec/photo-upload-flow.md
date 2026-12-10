@@ -64,4 +64,4 @@ sequenceDiagram
 ## 구현 상태
 
 - SSE 구독·S3 3회 재시도·2초 폴링·90초 제한은 Flutter에 구현되어 있다.
-- `GET /upload-sessions/{id}`와 SSE 소유권 검증은 API 계약이 확정됐으며 백엔드 구현은 아직 필요하다.
+- `GET /upload-sessions/{id}`는 인증된 세션 소유자에게 상태를 반환한다. SSE 구독의 인증과 소유권 검증은 구현 대기 상태다.
