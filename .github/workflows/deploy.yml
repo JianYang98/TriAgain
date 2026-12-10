@@ -196,8 +196,8 @@ jobs:
               -p "${SERVICE_PORT}:8080" \
               -p "${MANAGEMENT_PORT}:8081" \
               --cpus 1.4 \
-              --memory 700m \
-              --memory-swap 700m \
+              --memory 600m \
+              --memory-swap 600m \
               --log-driver=awslogs \
               --log-opt awslogs-region=ap-northeast-2 \
               --log-opt awslogs-group=/triagain/app \
@@ -216,7 +216,7 @@ jobs:
               -e "APPLE_REFRESH_KEY=$APPLE_REFRESH_KEY" \
               -e "FIREBASE_ENABLED=$FIREBASE_ENABLED" \
               -e "FIREBASE_SERVICE_ACCOUNT_PATH=/opt/triagain/config/triagain-firebase-service-account.json" \
-              -e "JAVA_TOOL_OPTIONS=-Xms320m -Xmx320m -XX:+AlwaysPreTouch" \
+              -e "JAVA_TOOL_OPTIONS=-Xms250m -Xmx250m -XX:+AlwaysPreTouch" \
               "$IMAGE")"
 
             NEW_CONTAINER_RUNNING="$(docker inspect --format '{{.State.Running}}' "$NEW_CONTAINER_ID")"
