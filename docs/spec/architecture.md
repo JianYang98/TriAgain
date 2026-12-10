@@ -240,6 +240,7 @@ sequenceDiagram
         FE->>BE: GET /upload-sessions/{id} (2초 간격)
         BE-->>FE: PENDING / COMPLETED / EXPIRED
     end
+    Note over FE,BE: SSE와 폴링 중 먼저 COMPLETED 또는 EXPIRED를 확인한 결과를 사용하고, 나머지 대기는 종료한다
     opt COMPLETED 확인
         FE->>BE: POST /verifications
     end
