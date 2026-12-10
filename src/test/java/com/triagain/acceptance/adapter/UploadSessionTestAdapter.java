@@ -43,11 +43,6 @@ public class UploadSessionTestAdapter extends BaseTestAdapter {
 
 	/** 토큰 없이 업로드 세션 상태 조회 — 401 검증용 */
 	public ExtractableResponse<Response> getUploadSessionStatusWithoutAuth(Long id) {
-		return givenRequest()
-				.when()
-				.get("/upload-sessions/" + id)
-				.then()
-				.log().ifError()
-				.extract();
+		return get("/upload-sessions/" + id);
 	}
 }

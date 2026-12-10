@@ -27,6 +27,7 @@ import io.restassured.response.Response;
 
 /**
  * 운영 SecurityConfig 경계 — prod 프로필을 실제로 올려 지표·health 공개와 /internal/** 키 검사를 확인.
+ * 업로드 세션 상태 조회의 JWT 인증·소유자 제한도 여기서 본다.
  * DB는 H2로 대체하고, prod yml이 환경변수로 요구하는 값만 테스트 값으로 채운다.
  * {@code @SpringBootTest}는 지표 export를 기본으로 끄므로(Prometheus 레지스트리 미생성) 다시 켠다.
  */

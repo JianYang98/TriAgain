@@ -111,6 +111,25 @@ public class UploadSessionSteps {
 		scenarioContext.setResponse(uploadSessionAdapter.completeUploadSession(imageKey));
 	}
 
+	@만일("업로드 세션 상태를 조회한다")
+	public void 업로드_세션_상태를_조회한다() {
+		scenarioContext.setResponse(
+				uploadSessionAdapter.getUploadSessionStatus(
+						scenarioContext.getUserId(), scenarioContext.getUploadSessionId()));
+	}
+
+	@만일("{string}가 업로드 세션 상태를 조회한다")
+	public void 특정_사용자가_업로드_세션_상태를_조회한다(String userId) {
+		scenarioContext.setResponse(
+				uploadSessionAdapter.getUploadSessionStatus(userId, scenarioContext.getUploadSessionId()));
+	}
+
+	@만일("토큰 없이 업로드 세션 상태를 조회한다")
+	public void 토큰_없이_업로드_세션_상태를_조회한다() {
+		scenarioContext.setResponse(
+				uploadSessionAdapter.getUploadSessionStatusWithoutAuth(scenarioContext.getUploadSessionId()));
+	}
+
 	// ===== 조건 (Given) =====
 
 	@조건("업로드 세션이 {int}분 전에 생성되었다")
@@ -145,25 +164,6 @@ public class UploadSessionSteps {
 	@조건("SSE로 세션 이벤트를 구독 중이다")
 	public void SSE로_세션_이벤트를_구독_중이다() {
 		// no-op — CapturingSsePort가 자동 캡처
-	}
-
-	@만일("업로드 세션 상태를 조회한다")
-	public void 업로드_세션_상태를_조회한다() {
-		scenarioContext.setResponse(
-				uploadSessionAdapter.getUploadSessionStatus(
-						scenarioContext.getUserId(), scenarioContext.getUploadSessionId()));
-	}
-
-	@만일("{string}가 업로드 세션 상태를 조회한다")
-	public void 특정_사용자가_업로드_세션_상태를_조회한다(String userId) {
-		scenarioContext.setResponse(
-				uploadSessionAdapter.getUploadSessionStatus(userId, scenarioContext.getUploadSessionId()));
-	}
-
-	@만일("토큰 없이 업로드 세션 상태를 조회한다")
-	public void 토큰_없이_업로드_세션_상태를_조회한다() {
-		scenarioContext.setResponse(
-				uploadSessionAdapter.getUploadSessionStatusWithoutAuth(scenarioContext.getUploadSessionId()));
 	}
 
 	// ===== 그리고/그러면 (Then) =====
