@@ -212,7 +212,6 @@ Spring ApplicationEvent는 현재 프로세스 안에서만 동작하며 메시�
 
 ### 확정 계약과 구현 공백
 
-- `GET /upload-sessions/{id}`는 JWT로 인증된 세션 소유자에게만 상태를 반환한다.
 - SSE도 JWT 인증·소유자 전용으로 계약을 바꿨지만 현재 Security와 Controller는 적용 전이다.
 - `SseEmitterAdapter`는 `Map<sessionId, emitter>` 하나만 저장하므로 같은 세션의 재연결·다중 연결이
   이전 emitter를 덮어쓴다.
@@ -241,7 +240,9 @@ sequenceDiagram
         FE->>BE: GET /upload-sessions/{id} (2초 간격)
         BE-->>FE: PENDING / COMPLETED / EXPIRED
     end
-    FE->>BE: POST /verifications
+    opt COMPLETED 확인
+        FE->>BE: POST /verifications
+    end
 ```
 
 - Lambda 요청은 운영에서 Internal API Key를 포함해야 한다.

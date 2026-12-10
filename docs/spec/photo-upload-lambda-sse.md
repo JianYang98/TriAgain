@@ -98,6 +98,5 @@ Phase 1에서는 공유 API Key를 사용한다. HMAC 요청 서명·재전송 �
 
 ## 6. 확정 계약과 현재 구현의 차이
 
-- 백엔드 `GET /upload-sessions/{id}`는 JWT 인증과 세션 소유권을 확인한다.
 - 현재 SSE는 `permitAll`이고 소유권 검증이 없다. 로그인·본인 세션 전용으로 변경해야 한다.
 - Flutter는 이미 Bearer 토큰으로 SSE를 요청하므로 SSE 인증 변경에 별도 요청 형식 변경은 필요 없다.

@@ -154,7 +154,9 @@ sequenceDiagram
         FE->>BE: GET /upload-sessions/{id} (2초 간격, Bearer)
         BE-->>FE: PENDING / COMPLETED / EXPIRED
     end
-    FE->>BE: POST /verifications
+    opt COMPLETED 확인
+        FE->>BE: POST /verifications
+    end
 ```
 
 - UploadSession 상태는 `PENDING`, `COMPLETED`, `EXPIRED`다. `USED` 상태는 없다.
