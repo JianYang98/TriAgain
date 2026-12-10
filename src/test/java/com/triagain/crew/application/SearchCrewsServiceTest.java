@@ -1,6 +1,7 @@
 package com.triagain.crew.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
@@ -23,6 +24,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import com.triagain.crew.domain.model.Crew;
 import com.triagain.crew.domain.vo.CrewCategory;
+import com.triagain.crew.domain.vo.CrewJoinStatus;
 import com.triagain.crew.domain.vo.CrewStatus;
 import com.triagain.crew.domain.vo.CrewVisibility;
 import com.triagain.crew.domain.vo.VerificationType;
@@ -81,6 +83,26 @@ class SearchCrewsServiceTest {
 			// Then
 			assertThat(result.crews()).hasSize(1);
 			assertThat(result.crews().get(0).category()).isEqualTo(CrewCategory.STUDY);
+		}
+
+		@Test
+		@DisplayName("검색 결과 항목은 크루의 가입 상태를 그대로 싣는다")
+		void searchResults_carryCrewJoinStatus() {
+			// Given
+			ReflectionTestUtils.setField(searchCrewsService, "minRemainingDays", 6);
+			List<Crew> crews = List.of(
+					publicCrew("CREW-1", "열린 크루", CrewCategory.ETC, CrewJoinStatus.OPEN),
+					publicCrew("CREW-2", "닫힌 크루", CrewCategory.ETC, CrewJoinStatus.CLOSED)
+			);
+			given(crewRepositoryPort.searchPublicCrews(any(), any(), any(), eq(0), eq(20)))
+					.willReturn(new CrewSearchPage(crews, false));
+
+			// When
+			SearchCrewsResult result = searchCrewsService.searchCrews(new SearchCrewsQuery(null, null, 0, 20));
+
+			// Then
+			assertThat(result.crews()).extracting(item -> item.id(), item -> item.joinStatus())
+					.containsExactly(tuple("CREW-1", CrewJoinStatus.OPEN), tuple("CREW-2", CrewJoinStatus.CLOSED));
 		}
 
 		@Test
@@ -153,10 +175,14 @@ class SearchCrewsServiceTest {
 	// --- 헬퍼 메서드 ---
 
 	private static Crew publicCrew(String id, String name, CrewCategory category) {
+		return publicCrew(id, name, category, CrewJoinStatus.OPEN);
+	}
+
+	private static Crew publicCrew(String id, String name, CrewCategory category, CrewJoinStatus joinStatus) {
 		return Crew.of(id, "creator-1", name, "목표",
 				"인증 내용", VerificationType.TEXT, 10, 1, CrewStatus.RECRUITING,
 				LocalDate.now().plusDays(1), LocalDate.now().plusDays(30), true,
 				"ABC123", LocalDateTime.now(), LocalTime.of(23, 59, 59),
-				category, CrewVisibility.PUBLIC, 0L, Collections.emptyList());
+				category, CrewVisibility.PUBLIC, joinStatus, 0L, Collections.emptyList());
 	}
 }

@@ -28,6 +28,7 @@ import com.triagain.common.exception.ErrorCode;
 import com.triagain.crew.domain.model.Challenge;
 import com.triagain.crew.domain.model.Crew;
 import com.triagain.crew.domain.vo.ChallengeStatus;
+import com.triagain.crew.domain.vo.CrewJoinStatus;
 import com.triagain.crew.domain.vo.CrewStatus;
 import com.triagain.crew.domain.vo.VerificationType;
 import com.triagain.crew.port.out.ChallengeRepositoryPort;
@@ -149,7 +150,8 @@ class FindOrCreateActiveChallengeServiceTest {
 		Crew completedCrew = Crew.of(CREW_ID, "creator-1", "크루", "목표",
 				"인증 내용", VerificationType.TEXT, 10, 1, CrewStatus.COMPLETED,
 				TODAY.minusDays(10), TODAY.minusDays(1),
-				false, "ABC123", FIXED_NOW, DEADLINE_TIME, null, null, 0L, Collections.emptyList());
+				false, "ABC123", FIXED_NOW, DEADLINE_TIME, null, null,
+				CrewJoinStatus.OPEN, 0L, Collections.emptyList());
 
 		given(challengeRepositoryPort.findByUserIdAndCrewIdAndStatusWithLock(
 				USER_ID, CREW_ID, ChallengeStatus.IN_PROGRESS))
@@ -170,7 +172,8 @@ class FindOrCreateActiveChallengeServiceTest {
 		Crew expiredCrew = Crew.of(CREW_ID, "creator-1", "크루", "목표",
 				"인증 내용", VerificationType.TEXT, 10, 1, CrewStatus.ACTIVE,
 				TODAY.minusDays(10), TODAY.minusDays(1),
-				false, "ABC123", FIXED_NOW, DEADLINE_TIME, null, null, 0L, Collections.emptyList());
+				false, "ABC123", FIXED_NOW, DEADLINE_TIME, null, null,
+				CrewJoinStatus.OPEN, 0L, Collections.emptyList());
 
 		given(challengeRepositoryPort.findByUserIdAndCrewIdAndStatusWithLock(
 				USER_ID, CREW_ID, ChallengeStatus.IN_PROGRESS))
@@ -216,7 +219,7 @@ class FindOrCreateActiveChallengeServiceTest {
 		Crew crew = Crew.of(CREW_ID, "creator-1", "크루", "목표",
 				"인증 내용", VerificationType.TEXT, 10, 1, CrewStatus.ACTIVE,
 				TODAY.minusDays(1), TODAY.plusDays(30),
-				false, "ABC123", FIXED_NOW, pastDeadline, null, null, 0L, Collections.emptyList());
+				false, "ABC123", FIXED_NOW, pastDeadline, null, null, CrewJoinStatus.OPEN, 0L, Collections.emptyList());
 
 		given(challengeRepositoryPort.findByUserIdAndCrewIdAndStatusWithLock(
 				USER_ID, CREW_ID, ChallengeStatus.IN_PROGRESS))
@@ -236,6 +239,6 @@ class FindOrCreateActiveChallengeServiceTest {
 		return Crew.of(id, "creator-1", "테스트 크루", "목표",
 				"인증 내용", VerificationType.TEXT, 10, 1, CrewStatus.ACTIVE,
 				startDate, endDate, false, "ABC123",
-				FIXED_NOW, DEADLINE_TIME, null, null, 0L, Collections.emptyList());
+				FIXED_NOW, DEADLINE_TIME, null, null, CrewJoinStatus.OPEN, 0L, Collections.emptyList());
 	}
 }

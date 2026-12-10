@@ -13,6 +13,7 @@ import org.springframework.stereotype.Repository;
 import com.triagain.crew.domain.model.Crew;
 import com.triagain.crew.domain.model.CrewMember;
 import com.triagain.crew.domain.vo.CrewCategory;
+import com.triagain.crew.domain.vo.CrewJoinStatus;
 import com.triagain.crew.domain.vo.CrewStatus;
 import com.triagain.crew.domain.vo.CrewVisibility;
 import com.triagain.crew.port.out.CrewRepositoryPort;
@@ -43,6 +44,12 @@ public class CrewJpaAdapter implements CrewRepositoryPort {
 		return crewJpaRepository.updateStatusIfUnchanged(id, expectedStatus, nextStatus);
 	}
 
+	/** 크루 가입 상태 변경 — 가입 상태 컬럼만 갱신 */
+	@Override
+	public int updateJoinStatus(String id, CrewJoinStatus status) {
+		return crewJpaRepository.updateJoinStatus(id, status.name());
+	}
+
 	/** 크루 멤버 저장 — 가입·역할 변경 시 사용 */
 	@Override
 	public CrewMember saveMember(CrewMember member) {
@@ -62,6 +69,18 @@ public class CrewJpaAdapter implements CrewRepositoryPort {
 	@Override
 	public int incrementMembersIfNotFull(String id) {
 		return crewJpaRepository.incrementMembersIfNotFull(id);
+	}
+
+	/** 조건부 원자적 가입 — 자리·가입 상태·단계 조건으로 +1, 마지막 자리면 CLOSED */
+	@Override
+	public int incrementMembersIfOpen(String id) {
+		return crewJpaRepository.incrementMembersIfOpen(id);
+	}
+
+	/** 인원 저장 뒤 정원에 도달했으면 가입 상태를 CLOSED로 */
+	@Override
+	public int closeJoinIfFull(String id) {
+		return crewJpaRepository.closeJoinIfFull(id);
 	}
 
 	/** 멤버 저장 + 즉시 flush — 조건부 전략의 유니크 위반을 이 시점에 DataIntegrityViolationException으로 발생 */

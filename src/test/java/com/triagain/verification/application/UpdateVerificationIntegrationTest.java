@@ -27,6 +27,7 @@ import com.triagain.common.util.IdGenerator;
 import com.triagain.crew.domain.model.Challenge;
 import com.triagain.crew.domain.model.Crew;
 import com.triagain.crew.domain.vo.ChallengeStatus;
+import com.triagain.crew.domain.vo.CrewJoinStatus;
 import com.triagain.crew.domain.vo.CrewStatus;
 import com.triagain.crew.domain.vo.CrewVisibility;
 import com.triagain.crew.domain.vo.VerificationType;
@@ -95,7 +96,7 @@ class UpdateVerificationIntegrationTest {
 				"인증 내용", type, 10, 1, CrewStatus.ACTIVE,
 				LocalDate.now().minusDays(10), LocalDate.now().plusDays(30), true,
 				Crew.generateInviteCode(), LocalDateTime.now(),
-				LocalTime.of(23, 59, 59), null, CrewVisibility.PRIVATE, 0L, List.of());
+				LocalTime.of(23, 59, 59), null, CrewVisibility.PRIVATE, CrewJoinStatus.OPEN, 0L, List.of());
 		crewRepositoryPort.save(crew);
 	}
 

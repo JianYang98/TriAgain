@@ -48,7 +48,7 @@ public class JoinCrewService implements JoinCrewUseCase {
 	}
 
 	/**
-	 * Redis 선착순 승인 — DB 조회·공개·상태/마감 검증 후 Redis가 중복·정원을 판단한다.
+	 * Redis 선착순 승인 — DB 조회·공개·단계/기한/가입 상태 검증 후 Redis가 중복·정원을 판단한다.
 	 * DB 저장·TransactionTemplate 미사용, Redis 실패 시 DB 전략으로 fallback하지 않는다.
 	 */
 	private JoinCrewResult joinRedisAsync(JoinCrewCommand command) {
@@ -108,6 +108,7 @@ public class JoinCrewService implements JoinCrewUseCase {
 		if (updated == 0) {
 			return null;
 		}
+		crewRepositoryPort.closeJoinIfFull(crew.getId());
 		crewRepositoryPort.saveMember(member);
 
 		return new JoinCrewResult(
@@ -122,6 +123,7 @@ public class JoinCrewService implements JoinCrewUseCase {
 		}
 		CrewMember member = crew.addMember(userId);
 		crewRepositoryPort.save(crew);
+		crewRepositoryPort.closeJoinIfFull(crew.getId());
 		crewRepositoryPort.saveMember(member);
 		return new JoinCrewResult(
 			member.getUserId(), member.getCrewId(),
@@ -129,7 +131,7 @@ public class JoinCrewService implements JoinCrewUseCase {
 			member.getJoinedAt());
 	}
 
-	/** 조건부 원자적 UPDATE 가입 — 정원은 DB predicate, 중복은 유니크 제약(재시도 없음) */
+	/** 조건부 원자적 UPDATE 가입 — 정원·가입 상태·단계는 DB predicate, 중복은 유니크 제약(재시도 없음) */
 	private JoinCrewResult doJoinConditional(JoinCrewCommand command) {
 		Crew crew = crewRepositoryPort.findById(command.crewId())
 			.orElseThrow(() -> new BusinessException(ErrorCode.CREW_NOT_FOUND));
@@ -137,8 +139,8 @@ public class JoinCrewService implements JoinCrewUseCase {
 			throw new BusinessException(ErrorCode.CREW_NOT_PUBLIC);
 		}
 		CrewMember member = crew.addMemberWithCapacityPrecheck(command.userId());
-		if (crewRepositoryPort.incrementMembersIfNotFull(crew.getId()) == 0) {
-			throw new BusinessException(ErrorCode.CREW_FULL);
+		if (crewRepositoryPort.incrementMembersIfOpen(crew.getId()) == 0) {
+			throw CrewJoinRejection.resolve(crewRepositoryPort, crew.getId());
 		}
 		try {
 			// 이 경로에서 기대되는 유일한 무결성 위반은 (crew_id, user_id) 유니크 제약뿐임

@@ -336,6 +336,7 @@ null로 보내면 `TODAY`다.
 
 | HTTP | 코드 | 조건 |
 |---|---|---|
+| 400 | C001 | JSON 형식 오류 또는 알 수 없는 `startOption` 값 |
 | 400 | V002 | `TODAY`인데 오늘 마감+5분 경과 |
 | 400 | HB003 | 제약 경합 후 기존 활성 사이클 재조회 실패 |
 | 400 | HB008 | `PAUSED` 습관 |
@@ -345,7 +346,7 @@ null로 보내면 `TODAY`다.
 | 409 | V003 | `TODAY`인데 오늘 인증이 이미 존재 |
 
 > **현재 입력 경계:** `StartCycleRequest`에는 `@Valid`가 없고 잘못된 enum JSON은
-> `HttpMessageNotReadableException`이 된다. 전용 Handler가 없어 일반 `500 C002`로 처리될 수 있다.
+> `HttpMessageNotReadableException`이 된다. 전역 처리기가 이를 `400 C001`로 응답한다.
 
 ### DELETE /habits/{habitId}/cycles/current
 

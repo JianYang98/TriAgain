@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -20,6 +21,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.transaction.TransactionStatus;
@@ -30,6 +32,7 @@ import com.triagain.common.scheduler.ChunkProcessor;
 import com.triagain.crew.domain.model.Challenge;
 import com.triagain.crew.domain.model.Crew;
 import com.triagain.crew.domain.vo.ChallengeStatus;
+import com.triagain.crew.domain.vo.CrewJoinStatus;
 import com.triagain.crew.domain.vo.CrewStatus;
 import com.triagain.crew.domain.vo.VerificationType;
 import com.triagain.crew.port.out.ChallengeRepositoryPort;
@@ -110,12 +113,14 @@ class CompleteExpiredCrewsSchedulerTest {
 		// When
 		scheduler.completeExpiredCrews();
 
-		// Then — 챌린지 2건 ENDED + 크루 COMPLETED
+		// Then — 챌린지 2건 ENDED + 크루 COMPLETED + 단계 변경 뒤 가입 상태 CLOSED
 		assertThat(remaining1.getStatus()).isEqualTo(ChallengeStatus.ENDED);
 		assertThat(remaining2.getStatus()).isEqualTo(ChallengeStatus.ENDED);
 
 		verify(challengeRepositoryPort, times(2)).save(any());
-		verify(crewRepositoryPort).updateStatusIfUnchanged("crew-1", CrewStatus.ACTIVE, CrewStatus.COMPLETED);
+		InOrder order = inOrder(crewRepositoryPort);
+		order.verify(crewRepositoryPort).updateStatusIfUnchanged("crew-1", CrewStatus.ACTIVE, CrewStatus.COMPLETED);
+		order.verify(crewRepositoryPort).updateJoinStatus("crew-1", CrewJoinStatus.CLOSED);
 	}
 
 	@Test
@@ -140,7 +145,7 @@ class CompleteExpiredCrewsSchedulerTest {
 	}
 
 	@Test
-	@DisplayName("크루 상태 갱신이 0행이면 진행 중 챌린지를 저장하지 않는다")
+	@DisplayName("크루 상태 갱신이 0행이면 진행 중 챌린지를 저장하지 않고 가입 상태도 바꾸지 않는다")
 	void skippedCrew_leavesChallengesUntouched() {
 		// Given
 		Crew crew = activeCrew("crew-1", LocalDate.of(2026, 2, 1), LocalDate.of(2026, 2, 28));
@@ -157,6 +162,7 @@ class CompleteExpiredCrewsSchedulerTest {
 		// Then
 		assertThat(remaining.getStatus()).isEqualTo(ChallengeStatus.IN_PROGRESS);
 		verify(challengeRepositoryPort, never()).save(any());
+		verify(crewRepositoryPort, never()).updateJoinStatus(any(), any());
 		verify(deadLetterRepositoryPort, never()).save(any());
 	}
 
@@ -186,6 +192,6 @@ class CompleteExpiredCrewsSchedulerTest {
 		return Crew.of(id, "creator-1", "테스트 크루", "목표",
 				"인증 내용", VerificationType.TEXT, 10, 1, CrewStatus.ACTIVE,
 				startDate, endDate, false, "ABC123",
-				LocalDateTime.now(), DEADLINE_TIME, null, null, 0L, Collections.emptyList());
+				LocalDateTime.now(), DEADLINE_TIME, null, null, CrewJoinStatus.OPEN, 0L, Collections.emptyList());
 	}
 }

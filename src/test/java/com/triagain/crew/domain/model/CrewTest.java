@@ -17,6 +17,8 @@ import org.junit.jupiter.params.provider.CsvSource;
 import com.triagain.common.exception.BusinessException;
 import com.triagain.common.exception.ErrorCode;
 import com.triagain.crew.domain.vo.CrewCategory;
+import com.triagain.crew.domain.vo.CrewJoinStatus;
+import com.triagain.crew.domain.vo.CrewRole;
 import com.triagain.crew.domain.vo.CrewStatus;
 import com.triagain.crew.domain.vo.CrewVisibility;
 import com.triagain.crew.domain.vo.VerificationType;
@@ -225,7 +227,7 @@ class CrewTest {
 					"인증 내용", VerificationType.TEXT, 5, 1,
 					CrewStatus.RECRUITING, TOMORROW, FAR_FUTURE, false,
 					"ABC123", LocalDateTime.now(), Crew.DEFAULT_DEADLINE_TIME,
-					CrewCategory.STUDY, CrewVisibility.PUBLIC, 0L,
+					CrewCategory.STUDY, CrewVisibility.PUBLIC, CrewJoinStatus.OPEN, 0L,
 					List.of(CrewMember.of("CRMB-1", "leader", "CREW-1",
 							com.triagain.crew.domain.vo.CrewRole.LEADER, LocalDateTime.now())));
 
@@ -247,7 +249,7 @@ class CrewTest {
 					"인증", VerificationType.TEXT, 5, 1,
 					CrewStatus.RECRUITING, TOMORROW, FAR_FUTURE, false,
 					"ABC123", LocalDateTime.now(), Crew.DEFAULT_DEADLINE_TIME,
-					null, CrewVisibility.PUBLIC, 0L, List.of());
+					null, CrewVisibility.PUBLIC, CrewJoinStatus.OPEN, 0L, List.of());
 
 			assertThat(crew.isPublic()).isTrue();
 		}
@@ -259,7 +261,7 @@ class CrewTest {
 					"인증", VerificationType.TEXT, 5, 1,
 					CrewStatus.RECRUITING, TOMORROW, FAR_FUTURE, false,
 					"ABC123", LocalDateTime.now(), Crew.DEFAULT_DEADLINE_TIME,
-					null, CrewVisibility.PRIVATE, 0L, List.of());
+					null, CrewVisibility.PRIVATE, CrewJoinStatus.OPEN, 0L, List.of());
 
 			assertThat(crew.isPublic()).isFalse();
 		}
@@ -271,7 +273,7 @@ class CrewTest {
 					"인증", VerificationType.TEXT, 5, 1,
 					CrewStatus.RECRUITING, TOMORROW, FAR_FUTURE, false,
 					"ABC123", LocalDateTime.now(), Crew.DEFAULT_DEADLINE_TIME,
-					null, null, 0L, List.of());
+					null, null, CrewJoinStatus.OPEN, 0L, List.of());
 
 			assertThat(crew.isPublic()).isFalse();
 		}
@@ -475,7 +477,201 @@ class CrewTest {
 			return Crew.of("CREW-1", "leader", "크루", "목표", "인증", VerificationType.TEXT,
 				full ? 1 : 5, 1, status, LocalDate.now().minusDays(7), LocalDate.now().plusDays(days),
 				allowLateJoin, "ABC123", LocalDateTime.now(), Crew.DEFAULT_DEADLINE_TIME, null,
-				CrewVisibility.PUBLIC, 0L, List.of(CrewMember.createLeader("leader", "CREW-1")));
+				CrewVisibility.PUBLIC, CrewJoinStatus.OPEN, 0L, List.of(CrewMember.createLeader("leader", "CREW-1")));
+		}
+	}
+
+	@Nested
+	@DisplayName("가입 상태 CLOSED — 닫힌 크루의 가입 검증")
+	class JoinStatusClosed {
+
+		@Test
+		@DisplayName("닫혀 있고 자리가 남은 크루에 addMember하면 CREW_JOIN_CLOSED이고 멤버를 바꾸지 않는다")
+		void addMember_closedWithRoom_throwsClosed() {
+			// Given
+			Crew crew = crewWith(CrewStatus.RECRUITING, CrewJoinStatus.CLOSED, 5, 3, false, FAR_FUTURE);
+
+			// When & Then
+			assertRejected(crew, () -> crew.addMember("newUser"), ErrorCode.CREW_JOIN_CLOSED);
+		}
+
+		@Test
+		@DisplayName("닫혀 있고 자리가 남은 크루에 addMemberWithCapacityPrecheck하면 CREW_JOIN_CLOSED이고 멤버를 바꾸지 않는다")
+		void addMemberWithCapacityPrecheck_closedWithRoom_throwsClosed() {
+			// Given
+			Crew crew = crewWith(CrewStatus.RECRUITING, CrewJoinStatus.CLOSED, 5, 3, false, FAR_FUTURE);
+
+			// When & Then
+			assertRejected(crew, () -> crew.addMemberWithCapacityPrecheck("newUser"), ErrorCode.CREW_JOIN_CLOSED);
+		}
+
+		@Test
+		@DisplayName("닫혀 있고 자리가 남은 크루에 addMemberSkipCapacityCheck하면 CREW_JOIN_CLOSED이고 멤버를 바꾸지 않는다")
+		void addMemberSkipCapacityCheck_closedWithRoom_throwsClosed() {
+			// Given
+			Crew crew = crewWith(CrewStatus.RECRUITING, CrewJoinStatus.CLOSED, 5, 3, false, FAR_FUTURE);
+
+			// When & Then
+			assertRejected(crew, () -> crew.addMemberSkipCapacityCheck("newUser"), ErrorCode.CREW_JOIN_CLOSED);
+		}
+
+		@Test
+		@DisplayName("닫혀 있고 꽉 찬 크루에 addMember하면 CREW_JOIN_CLOSED가 아니라 CREW_FULL이다")
+		void addMember_closedAndFull_throwsFull() {
+			// Given
+			Crew crew = crewWith(CrewStatus.RECRUITING, CrewJoinStatus.CLOSED, 3, 3, false, FAR_FUTURE);
+
+			// When & Then
+			assertRejected(crew, () -> crew.addMember("newUser"), ErrorCode.CREW_FULL);
+		}
+
+		@Test
+		@DisplayName("닫혀 있고 꽉 찬 크루에 addMemberWithCapacityPrecheck하면 CREW_JOIN_CLOSED가 아니라 CREW_FULL이다")
+		void addMemberWithCapacityPrecheck_closedAndFull_throwsFull() {
+			// Given
+			Crew crew = crewWith(CrewStatus.RECRUITING, CrewJoinStatus.CLOSED, 3, 3, false, FAR_FUTURE);
+
+			// When & Then
+			assertRejected(crew, () -> crew.addMemberWithCapacityPrecheck("newUser"), ErrorCode.CREW_FULL);
+		}
+
+		@Test
+		@DisplayName("닫혀 있고 꽉 찬 크루에 addMemberSkipCapacityCheck하면 도메인 검사를 통과한다 — 정원은 DB가 판정한다")
+		void addMemberSkipCapacityCheck_closedAndFull_passesDomain() {
+			// Given
+			Crew crew = crewWith(CrewStatus.RECRUITING, CrewJoinStatus.CLOSED, 3, 3, false, FAR_FUTURE);
+
+			// When
+			CrewMember member = crew.addMemberSkipCapacityCheck("newUser");
+
+			// Then
+			assertThat(member.getUserId()).isEqualTo("newUser");
+			assertThat(crew.getCurrentMembers()).isEqualTo(4);
+		}
+
+		@Test
+		@DisplayName("닫혀 있고 가입 기한도 지났으면 CREW_JOIN_CLOSED가 아니라 CREW_JOIN_DEADLINE_PASSED다")
+		void closedAndDeadlinePassed_throwsDeadlineFirst() {
+			// Given
+			Crew crew = crewWith(CrewStatus.RECRUITING, CrewJoinStatus.CLOSED, 5, 3, false,
+				LocalDate.now().plusDays(2));
+
+			// When & Then
+			assertRejected(crew, crew::validateJoinable, ErrorCode.CREW_JOIN_DEADLINE_PASSED);
+			assertRejected(crew, () -> crew.addMember("newUser"), ErrorCode.CREW_JOIN_DEADLINE_PASSED);
+		}
+
+		@Test
+		@DisplayName("닫혀 있고 진행중 중간가입 불허이면 CREW_JOIN_CLOSED가 아니라 CREW_NOT_RECRUITING이다")
+		void closedAndLateJoinNotAllowed_throwsNotRecruitingFirst() {
+			// Given
+			Crew crew = crewWith(CrewStatus.ACTIVE, CrewJoinStatus.CLOSED, 5, 3, false, FAR_FUTURE);
+
+			// When & Then
+			assertRejected(crew, crew::validateJoinable, ErrorCode.CREW_NOT_RECRUITING);
+			assertRejected(crew, () -> crew.addMember("newUser"), ErrorCode.CREW_NOT_RECRUITING);
+		}
+
+		@Test
+		@DisplayName("열려 있고 자리가 남은 크루는 세 가입 메서드 모두 통과한다")
+		void openWithRoom_allThreeMethodsPass() {
+			// Given
+			Crew crew = crewWith(CrewStatus.RECRUITING, CrewJoinStatus.OPEN, 5, 1, false, FAR_FUTURE);
+
+			// When
+			crew.addMember("user2");
+			crew.addMemberWithCapacityPrecheck("user3");
+			crew.addMemberSkipCapacityCheck("user4");
+
+			// Then
+			assertThat(crew.getCurrentMembers()).isEqualTo(4);
+		}
+
+		private void assertRejected(Crew crew, Runnable join, ErrorCode expected) {
+			int countBefore = crew.getCurrentMembers();
+			int membersBefore = crew.getMembers().size();
+
+			assertThatThrownBy(join::run).isInstanceOf(BusinessException.class)
+				.extracting("errorCode").isEqualTo(expected);
+
+			assertThat(crew.getCurrentMembers()).isEqualTo(countBefore);
+			assertThat(crew.getMembers()).hasSize(membersBefore);
+		}
+	}
+
+	@Nested
+	@DisplayName("validateJoinStatusChange — 크루장 열기·닫기 검증")
+	class ValidateJoinStatusChange {
+
+		@Test
+		@DisplayName("진행중이고 중간가입 불허이면 CREW_NOT_RECRUITING")
+		void activeWithoutLateJoin_throwsNotRecruiting() {
+			// Given
+			Crew crew = crewWith(CrewStatus.ACTIVE, CrewJoinStatus.OPEN, 5, 3, false, FAR_FUTURE);
+
+			// When & Then
+			assertThatThrownBy(crew::validateJoinStatusChange).isInstanceOf(BusinessException.class)
+				.extracting("errorCode").isEqualTo(ErrorCode.CREW_NOT_RECRUITING);
+		}
+
+		@Test
+		@DisplayName("가입 기한이 지났으면 CREW_JOIN_DEADLINE_PASSED")
+		void deadlinePassed_throwsDeadline() {
+			// Given
+			Crew crew = crewWith(CrewStatus.RECRUITING, CrewJoinStatus.OPEN, 5, 3, false,
+				LocalDate.now().plusDays(2));
+
+			// When & Then
+			assertThatThrownBy(crew::validateJoinStatusChange).isInstanceOf(BusinessException.class)
+				.extracting("errorCode").isEqualTo(ErrorCode.CREW_JOIN_DEADLINE_PASSED);
+		}
+
+		@Test
+		@DisplayName("정원이 찼으면 CREW_FULL")
+		void full_throwsFull() {
+			// Given
+			Crew crew = crewWith(CrewStatus.RECRUITING, CrewJoinStatus.CLOSED, 3, 3, false, FAR_FUTURE);
+
+			// When & Then
+			assertThatThrownBy(crew::validateJoinStatusChange).isInstanceOf(BusinessException.class)
+				.extracting("errorCode").isEqualTo(ErrorCode.CREW_FULL);
+		}
+
+		@ParameterizedTest
+		@CsvSource({
+			"ACTIVE, false, 2, true, CREW_NOT_RECRUITING",
+			"RECRUITING, false, 2, true, CREW_JOIN_DEADLINE_PASSED"
+		})
+		@DisplayName("거절 조건이 겹치면 단계 → 가입 기한 → 정원 순으로 거절한다")
+		void overlappingRejections_followOrder(CrewStatus status, boolean allowLateJoin, int days,
+				boolean full, ErrorCode expected) {
+			// Given
+			Crew crew = crewWith(status, CrewJoinStatus.OPEN, full ? 3 : 5, 3, allowLateJoin,
+				LocalDate.now().plusDays(days));
+
+			// When & Then
+			assertThatThrownBy(crew::validateJoinStatusChange).isInstanceOf(BusinessException.class)
+				.extracting("errorCode").isEqualTo(expected);
+		}
+
+		@ParameterizedTest
+		@CsvSource({
+			"RECRUITING, false",
+			"ACTIVE, true"
+		})
+		@DisplayName("모집중이거나 중간가입을 허용하는 진행중이면 열린 크루·닫힌 크루 모두 통과하고 가입 상태를 바꾸지 않는다")
+		void joinableStage_passesWithoutChangingStatus(CrewStatus status, boolean allowLateJoin) {
+			for (CrewJoinStatus joinStatus : CrewJoinStatus.values()) {
+				// Given
+				Crew crew = crewWith(status, joinStatus, 5, 3, allowLateJoin, FAR_FUTURE);
+
+				// When
+				crew.validateJoinStatusChange();
+
+				// Then
+				assertThat(crew.getJoinStatus()).isEqualTo(joinStatus);
+				assertThat(crew.getCurrentMembers()).isEqualTo(3);
+			}
 		}
 	}
 
@@ -903,18 +1099,24 @@ class CrewTest {
 	}
 
 	private Crew crewWithStatus(CrewStatus status, int maxMembers, int currentMembers, boolean allowLateJoin) {
+		return crewWith(status, CrewJoinStatus.OPEN, maxMembers, currentMembers, allowLateJoin, FAR_FUTURE);
+	}
+
+	/** 가입 상태·종료일까지 지정하는 크루 — members 수는 currentMembers와 같다 */
+	private Crew crewWith(CrewStatus status, CrewJoinStatus joinStatus, int maxMembers, int currentMembers,
+			boolean allowLateJoin, LocalDate endDate) {
 		List<CrewMember> members = new ArrayList<>();
-		members.add(CrewMember.of("CRMB-1", "leader", "CREW-1", com.triagain.crew.domain.vo.CrewRole.LEADER,
-				LocalDateTime.now()));
+		members.add(CrewMember.of("CRMB-1", "leader", "CREW-1", CrewRole.LEADER, LocalDateTime.now()));
 		for (int i = 1; i < currentMembers; i++) {
 			members.add(CrewMember.of("CRMB-" + (i + 1), "user" + (i + 1), "CREW-1",
-					com.triagain.crew.domain.vo.CrewRole.MEMBER, LocalDateTime.now()));
+					CrewRole.MEMBER, LocalDateTime.now()));
 		}
 
 		return Crew.of("CREW-1", "leader", "테스트 크루", "목표",
 				"인증 내용", VerificationType.TEXT, maxMembers, currentMembers,
-				status, TOMORROW, FAR_FUTURE, allowLateJoin,
-				"ABC123", LocalDateTime.now(), Crew.DEFAULT_DEADLINE_TIME, null, null, 0L, members);
+				status, TOMORROW, endDate, allowLateJoin,
+				"ABC123", LocalDateTime.now(), Crew.DEFAULT_DEADLINE_TIME, null, null,
+				joinStatus, 0L, members);
 	}
 
 	private Crew crewWithEndDate(LocalDate endDate) {
@@ -925,6 +1127,7 @@ class CrewTest {
 		return Crew.of("CREW-1", "leader", "테스트 크루", "목표",
 				"인증 내용", VerificationType.TEXT, 5, 1,
 				CrewStatus.RECRUITING, TOMORROW, endDate, false,
-				"ABC123", LocalDateTime.now(), Crew.DEFAULT_DEADLINE_TIME, null, null, 0L, members);
+				"ABC123", LocalDateTime.now(), Crew.DEFAULT_DEADLINE_TIME, null, null,
+				CrewJoinStatus.OPEN, 0L, members);
 	}
 }

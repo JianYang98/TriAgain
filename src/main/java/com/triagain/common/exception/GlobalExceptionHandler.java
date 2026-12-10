@@ -11,6 +11,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.context.MessageSource;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
@@ -92,14 +93,15 @@ public class GlobalExceptionHandler {
 				.body(ApiResponse.fail(ErrorCode.INVALID_INPUT, message));
 	}
 
-	/** 요청 파라미터 누락 및 요청 인자 타입 변환 오류를 C001로 반환 */
+	/** 요청 파라미터 누락, 요청 인자 타입 변환 오류, 읽을 수 없는 요청 본문(깨진 JSON·enum 오타·빈 본문)을 C001로 반환 */
 	@ExceptionHandler({
 		MissingServletRequestParameterException.class,
-		MethodArgumentTypeMismatchException.class
+		MethodArgumentTypeMismatchException.class,
+		HttpMessageNotReadableException.class
 	})
 	protected ResponseEntity<ApiResponse<Void>> handleRequestParameterException(
 			Exception e, HttpServletRequest request) {
-		log.warn("[{} {}] 요청 파라미터 바인딩 실패 [{}]",
+		log.warn("[{} {}] 요청 파라미터·본문 바인딩 실패 [{}]",
 				request.getMethod(), request.getRequestURI(), e.getClass().getSimpleName());
 		String message = resolveMessage(ErrorCode.INVALID_INPUT, null);
 		return ResponseEntity.badRequest().body(ApiResponse.fail(ErrorCode.INVALID_INPUT, message));

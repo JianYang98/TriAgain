@@ -41,6 +41,7 @@ import com.triagain.common.util.IdGenerator;
 import com.triagain.crew.application.CrewJoinPendingWorker;
 import com.triagain.crew.domain.model.Crew;
 import com.triagain.crew.domain.model.CrewMember;
+import com.triagain.crew.domain.vo.CrewJoinStatus;
 import com.triagain.crew.domain.vo.CrewStatus;
 import com.triagain.crew.domain.vo.CrewVisibility;
 import com.triagain.crew.domain.vo.VerificationType;
@@ -319,7 +320,7 @@ class RedisCrewJoinApiTest extends E2eTestBase {
 			"인증 내용", VerificationType.TEXT, maxMembers, 1, CrewStatus.RECRUITING,
 			LocalDate.now().minusDays(1), LocalDate.now().plusDays(20), true,
 			Crew.generateInviteCode(), LocalDateTime.now(),
-			Crew.DEFAULT_DEADLINE_TIME, null, CrewVisibility.PUBLIC, 0L, List.of());
+			Crew.DEFAULT_DEADLINE_TIME, null, CrewVisibility.PUBLIC, CrewJoinStatus.OPEN, 0L, List.of());
 		crewRepositoryPort.save(crew);
 		crewRepositoryPort.saveMember(CrewMember.createLeader(leaderId, crew.getId()));
 		Crew saved = crewRepositoryPort.findById(crew.getId()).orElseThrow();
@@ -425,7 +426,7 @@ class RedisCrewJoinApiTest extends E2eTestBase {
 			"인증 내용", VerificationType.TEXT, 3, 1, status,
 			LocalDate.now().minusDays(1), endDate, true,
 			Crew.generateInviteCode(), LocalDateTime.now(),
-			Crew.DEFAULT_DEADLINE_TIME, null, visibility, 0L, List.of());
+			Crew.DEFAULT_DEADLINE_TIME, null, visibility, CrewJoinStatus.OPEN, 0L, List.of());
 		crewRepositoryPort.save(crew);
 		crewRepositoryPort.saveMember(CrewMember.createLeader(leaderId, crew.getId()));
 		return crewRepositoryPort.findById(crew.getId()).orElseThrow();

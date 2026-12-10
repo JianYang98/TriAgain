@@ -6,6 +6,7 @@ import java.time.LocalTime;
 import java.util.List;
 
 import com.triagain.crew.domain.vo.CrewCategory;
+import com.triagain.crew.domain.vo.CrewJoinStatus;
 import com.triagain.crew.domain.vo.CrewRole;
 import com.triagain.crew.domain.vo.CrewStatus;
 import com.triagain.crew.domain.vo.CrewVisibility;
@@ -34,6 +35,7 @@ public interface GetCrewUseCase {
 			LocalTime deadlineTime,
 			CrewCategory category,
 			CrewVisibility visibility,
+			CrewJoinStatus joinStatus,
 			List<MemberResult> members
 	) {
 	}

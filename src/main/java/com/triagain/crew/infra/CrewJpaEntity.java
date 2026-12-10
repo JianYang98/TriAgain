@@ -14,6 +14,7 @@ import jakarta.persistence.Table;
 
 import com.triagain.crew.domain.model.Crew;
 import com.triagain.crew.domain.vo.CrewCategory;
+import com.triagain.crew.domain.vo.CrewJoinStatus;
 import com.triagain.crew.domain.vo.CrewStatus;
 import com.triagain.crew.domain.vo.CrewVisibility;
 import com.triagain.crew.domain.vo.VerificationType;
@@ -81,6 +82,11 @@ public class CrewJpaEntity {
 	@Column(nullable = false, length = 10)
 	private CrewVisibility visibility;
 
+	@Enumerated(EnumType.STRING)
+	@Column(name = "join_status", nullable = false, updatable = false,
+			columnDefinition = "varchar(10) default 'OPEN'")
+	private CrewJoinStatus joinStatus;
+
 	private Long version;
 
 	protected CrewJpaEntity() {
@@ -91,7 +97,7 @@ public class CrewJpaEntity {
 		return Crew.of(id, creatorId, name, goal, verificationContent, verificationType,
 				maxMembers, currentMembers, status, startDate,
 				endDate, allowLateJoin, inviteCode, createdAt,
-				deadlineTime, category, visibility, version,
+				deadlineTime, category, visibility, joinStatus, version,
 				Collections.emptyList());
 	}
 
@@ -103,7 +109,7 @@ public class CrewJpaEntity {
 		return Crew.of(id, creatorId, name, goal, verificationContent, verificationType,
 				maxMembers, currentMembers, status, startDate,
 				endDate, allowLateJoin, inviteCode, createdAt,
-				deadlineTime, category, visibility, version, members);
+				deadlineTime, category, visibility, joinStatus, version, members);
 	}
 
 	/** 도메인 모델을 JPA 엔티티로 변환 — 저장 시 사용 */
@@ -126,6 +132,7 @@ public class CrewJpaEntity {
 		entity.deadlineTime = crew.getDeadlineTime();
 		entity.category = crew.getCategory();
 		entity.visibility = crew.getVisibility();
+		entity.joinStatus = crew.getJoinStatus();
 		entity.version = crew.getVersion();
 		return entity;
 	}

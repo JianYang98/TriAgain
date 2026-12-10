@@ -31,6 +31,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import com.triagain.common.port.out.DeadLetterRepositoryPort;
 import com.triagain.common.scheduler.ChunkProcessor;
 import com.triagain.crew.domain.model.Crew;
+import com.triagain.crew.domain.vo.CrewJoinStatus;
 import com.triagain.crew.domain.vo.CrewStatus;
 import com.triagain.crew.domain.vo.VerificationType;
 import com.triagain.crew.port.out.CrewRepositoryPort;
@@ -129,6 +130,6 @@ class ActivateRecruitingCrewsSchedulerTest {
 		return Crew.of(id, "creator-1", "테스트 크루", "목표",
 				"인증 내용", VerificationType.TEXT, 10, 1, CrewStatus.RECRUITING,
 				startDate, startDate.plusDays(30), false, "ABC123",
-				LocalDateTime.now(), DEADLINE_TIME, null, null, 0L, Collections.emptyList());
+				LocalDateTime.now(), DEADLINE_TIME, null, null, CrewJoinStatus.OPEN, 0L, Collections.emptyList());
 	}
 }

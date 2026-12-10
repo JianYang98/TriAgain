@@ -19,6 +19,7 @@ import com.triagain.crew.domain.model.Challenge;
 import com.triagain.crew.domain.model.Crew;
 import com.triagain.crew.domain.model.CrewMember;
 import com.triagain.crew.domain.vo.ChallengeStatus;
+import com.triagain.crew.domain.vo.CrewJoinStatus;
 import com.triagain.crew.domain.vo.CrewStatus;
 import com.triagain.crew.domain.vo.CrewVisibility;
 import com.triagain.crew.domain.vo.VerificationType;
@@ -58,7 +59,7 @@ class CreateVerificationServiceSlotDeadlineIntegrationTest extends E2eTestBase {
 				"인증 내용", VerificationType.TEXT, 10, 1, CrewStatus.ACTIVE,
 				yesterday, yesterday, true,
 				Crew.generateInviteCode(), LocalDateTime.now(),
-				deadlineTime, null, CrewVisibility.PRIVATE, 0L, List.of()
+				deadlineTime, null, CrewVisibility.PRIVATE, CrewJoinStatus.OPEN, 0L, List.of()
 		);
 		crewRepositoryPort.save(crew);
 		crewRepositoryPort.saveMember(CrewMember.createLeader(userId, crewId));

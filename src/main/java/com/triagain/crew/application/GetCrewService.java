@@ -79,6 +79,7 @@ public class GetCrewService implements GetCrewUseCase {
 				crew.getDeadlineTime(),
 				crew.getCategory(),
 				crew.getVisibility(),
+				crew.getJoinStatus(),
 				members
 		);
 	}

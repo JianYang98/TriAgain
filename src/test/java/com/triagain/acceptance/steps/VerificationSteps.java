@@ -16,6 +16,7 @@ import com.triagain.common.domain.DeadlinePolicy;
 import com.triagain.common.util.IdGenerator;
 import com.triagain.crew.domain.model.Challenge;
 import com.triagain.crew.domain.model.Crew;
+import com.triagain.crew.domain.vo.CrewJoinStatus;
 import com.triagain.crew.domain.vo.VerificationType;
 import com.triagain.crew.port.out.ChallengeRepositoryPort;
 import com.triagain.crew.port.out.CrewRepositoryPort;
@@ -78,7 +79,8 @@ public class VerificationSteps {
 				crew.getVerificationContent(), VerificationType.valueOf(type), crew.getMaxMembers(),
 				crew.getCurrentMembers(), crew.getStatus(), crew.getStartDate(),
 				crew.getEndDate(), crew.isAllowLateJoin(), crew.getInviteCode(),
-				crew.getCreatedAt(), crew.getDeadlineTime(), crew.getCategory(), crew.getVisibility(), 0L,
+				crew.getCreatedAt(), crew.getDeadlineTime(), crew.getCategory(), crew.getVisibility(),
+				CrewJoinStatus.OPEN, 0L,
 						crew.getMembers()
 		);
 		crewRepositoryPort.save(updated);
@@ -195,7 +197,8 @@ public class VerificationSteps {
 				crew.getVerificationContent(), crew.getVerificationType(), crew.getMaxMembers(),
 				crew.getCurrentMembers(), crew.getStatus(), crew.getStartDate(),
 				crew.getEndDate(), crew.isAllowLateJoin(), crew.getInviteCode(),
-				crew.getCreatedAt(), Crew.DEFAULT_DEADLINE_TIME, crew.getCategory(), crew.getVisibility(), 0L,
+				crew.getCreatedAt(), Crew.DEFAULT_DEADLINE_TIME, crew.getCategory(), crew.getVisibility(),
+				CrewJoinStatus.OPEN, 0L,
 				crew.getMembers()
 		);
 		crewRepositoryPort.save(pushed);
