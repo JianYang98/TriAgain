@@ -57,7 +57,7 @@ class JoinCrewByInviteCodeServiceTest {
 		// Given
 		prepareTransaction(strategy);
 		Crew crew = privateCrew();
-		given(crewRepositoryPort.findByInviteCode("ABC123")).willReturn(Optional.of(crew));
+		stubInviteLookup(strategy, Optional.of(crew));
 		prepareSuccessfulWrite(strategy, crew);
 
 		// When
@@ -76,10 +76,11 @@ class JoinCrewByInviteCodeServiceTest {
 	void invalidInviteCode_preservesError(LockStrategy strategy) {
 		// Given
 		prepareTransaction(strategy);
-		given(crewRepositoryPort.findByInviteCode("ABC123")).willReturn(Optional.empty());
+		stubInviteLookup(strategy, Optional.empty());
 
 		// When & Then
 		assertError(ErrorCode.INVALID_INVITE_CODE);
+		verify(crewRepositoryPort, never()).isMember(any(), any());
 		verify(crewRepositoryPort, never()).saveMember(any());
 		verify(crewRepositoryPort, never()).saveMemberAndFlush(any());
 	}
@@ -120,7 +121,7 @@ class JoinCrewByInviteCodeServiceTest {
 	void conditionalFull_doesNotSaveMember() {
 		// Given
 		prepareTransaction(LockStrategy.CONDITIONAL);
-		given(crewRepositoryPort.findByInviteCode("ABC123")).willReturn(Optional.of(privateCrew()));
+		given(crewRepositoryPort.findByInviteCodeWithoutMembers("ABC123")).willReturn(Optional.of(privateCrew()));
 		given(crewRepositoryPort.incrementMembersIfNotFull("CREW-1")).willReturn(0);
 
 		// When & Then
@@ -129,11 +130,52 @@ class JoinCrewByInviteCodeServiceTest {
 	}
 
 	@Test
+	@DisplayName("조건부 가입에서 이미 가입한 유저는 UPDATE·저장 없이 CR004로 거부한다")
+	void conditionalExistingMember_rejectedBeforeWrite() {
+		// Given
+		prepareTransaction(LockStrategy.CONDITIONAL);
+		stubInviteLookup(LockStrategy.CONDITIONAL, Optional.of(privateCrew()));
+		given(crewRepositoryPort.isMember("CREW-1", "member")).willReturn(true);
+
+		// When & Then
+		assertError(ErrorCode.CREW_ALREADY_JOINED);
+		verify(crewRepositoryPort, never()).incrementMembersIfNotFull(any());
+		verify(crewRepositoryPort, never()).saveMemberAndFlush(any());
+	}
+
+	@Test
+	@DisplayName("조건부 가입에서 가입 불가 상태면 가입 여부를 조회하지 않고 CR003으로 거부한다")
+	void conditionalNotRecruiting_rejectedBeforeMembershipLookup() {
+		// Given — isMember는 스텁하지 않는다(호출되면 안 됨)
+		prepareTransaction(LockStrategy.CONDITIONAL);
+		stubInviteLookup(LockStrategy.CONDITIONAL, Optional.of(privateCrew(CrewStatus.COMPLETED, 1)));
+
+		// When & Then
+		assertError(ErrorCode.CREW_NOT_RECRUITING);
+		verify(crewRepositoryPort, never()).isMember(any(), any());
+		verify(crewRepositoryPort, never()).incrementMembersIfNotFull(any());
+	}
+
+	@Test
+	@DisplayName("조건부 초대 가입은 조회 시점에 매진이어도 사전 거절 없이 UPDATE까지 간다")
+	void conditionalSnapshotFull_stillReachesAtomicUpdate() {
+		// Given — 초대코드 경로에는 매진 사전 검사가 없다. 오류 코드는 CR002로 같아서 UPDATE 호출 검증이 유일한 단언이다
+		prepareTransaction(LockStrategy.CONDITIONAL);
+		stubInviteLookup(LockStrategy.CONDITIONAL, Optional.of(privateCrew(CrewStatus.RECRUITING, 5)));
+		given(crewRepositoryPort.incrementMembersIfNotFull("CREW-1")).willReturn(0);
+
+		// When & Then
+		assertError(ErrorCode.CREW_FULL);
+		verify(crewRepositoryPort).incrementMembersIfNotFull("CREW-1");
+		verify(crewRepositoryPort, never()).saveMemberAndFlush(any());
+	}
+
+	@Test
 	@DisplayName("조건부 멤버 flush의 중복 오류는 기존 CR004를 유지한다")
 	void conditionalDuplicate_preservesError() {
 		// Given
 		prepareTransaction(LockStrategy.CONDITIONAL);
-		given(crewRepositoryPort.findByInviteCode("ABC123")).willReturn(Optional.of(privateCrew()));
+		given(crewRepositoryPort.findByInviteCodeWithoutMembers("ABC123")).willReturn(Optional.of(privateCrew()));
 		given(crewRepositoryPort.incrementMembersIfNotFull("CREW-1")).willReturn(1);
 		given(crewRepositoryPort.saveMemberAndFlush(any())).willThrow(new DataIntegrityViolationException("duplicate"));
 
@@ -176,6 +218,14 @@ class JoinCrewByInviteCodeServiceTest {
 		}
 	}
 
+	private void stubInviteLookup(LockStrategy strategy, Optional<Crew> crew) {
+		if (strategy == LockStrategy.CONDITIONAL) {
+			given(crewRepositoryPort.findByInviteCodeWithoutMembers("ABC123")).willReturn(crew);
+		} else {
+			given(crewRepositoryPort.findByInviteCode("ABC123")).willReturn(crew);
+		}
+	}
+
 	private void prepareSuccessfulWrite(LockStrategy strategy, Crew crew) {
 		switch (strategy) {
 			case PESSIMISTIC -> given(crewRepositoryPort.findByIdWithLock("CREW-1")).willReturn(Optional.of(crew));
@@ -189,9 +239,12 @@ class JoinCrewByInviteCodeServiceTest {
 		if (strategy == LockStrategy.CONDITIONAL) {
 			verify(crewRepositoryPort).saveMemberAndFlush(any());
 			verify(crewRepositoryPort, never()).saveMember(any());
+			verify(crewRepositoryPort, never()).findByInviteCode(any());
 		} else {
 			verify(crewRepositoryPort).saveMember(any());
 			verify(crewRepositoryPort, never()).saveMemberAndFlush(any());
+			verify(crewRepositoryPort, never()).findByInviteCodeWithoutMembers(any());
+			verify(crewRepositoryPort, never()).isMember(any(), any());
 		}
 		if (strategy == LockStrategy.PESSIMISTIC) {
 			verify(crewRepositoryPort).findByIdWithLock("CREW-1");
@@ -212,8 +265,12 @@ class JoinCrewByInviteCodeServiceTest {
 	}
 
 	private Crew privateCrew() {
-		return Crew.of("CREW-1", "leader", "크루", "목표", "인증", VerificationType.TEXT, 5, 1,
-			CrewStatus.RECRUITING, LocalDate.now().plusDays(1), LocalDate.now().plusDays(30), false,
+		return privateCrew(CrewStatus.RECRUITING, 1);
+	}
+
+	private Crew privateCrew(CrewStatus status, int currentMembers) {
+		return Crew.of("CREW-1", "leader", "크루", "목표", "인증", VerificationType.TEXT, 5, currentMembers,
+			status, LocalDate.now().plusDays(1), LocalDate.now().plusDays(30), false,
 			"ABC123", LocalDateTime.now(), Crew.DEFAULT_DEADLINE_TIME, null, CrewVisibility.PRIVATE, 0L,
 			List.of(CrewMember.createLeader("leader", "CREW-1")));
 	}

@@ -8,6 +8,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -387,7 +388,7 @@ class CrewTest {
 			Crew crew = recruitingCrew(3, 3);
 
 			// when — 정원 초과 상태에서 addMemberSkipCapacityCheck 호출
-			CrewMember member = crew.addMemberSkipCapacityCheck("newUser");
+			CrewMember member = crew.addMemberSkipCapacityCheck("newUser", false);
 
 			// then — 예외 없이 성공, currentMembers가 max(3)를 초과(4)해도 OK
 			assertThat(member.getUserId()).isEqualTo("newUser");
@@ -402,10 +403,85 @@ class CrewTest {
 			Crew crew = crewWithStatus(CrewStatus.COMPLETED, 5, 1, false);
 
 			// when & then — 상태 거부는 여전히 동작
-			assertThatThrownBy(() -> crew.addMemberSkipCapacityCheck("user2"))
+			assertThatThrownBy(() -> crew.addMemberSkipCapacityCheck("user2", false))
 					.isInstanceOf(BusinessException.class)
 					.extracting("errorCode")
 					.isEqualTo(ErrorCode.CREW_NOT_RECRUITING);
+		}
+
+		@Test
+		@DisplayName("alreadyMember=true이면 CREW_ALREADY_JOINED 예외가 발생하고 멤버·인원은 그대로다")
+		void alreadyMember_throwsAlreadyJoined() {
+			// given
+			Crew crew = recruitingCrew(5, 2);
+
+			// when & then
+			assertRejectedWithoutChange(crew, () -> crew.addMemberSkipCapacityCheck("user2", true),
+					ErrorCode.CREW_ALREADY_JOINED);
+		}
+
+		@Test
+		@DisplayName("상태 오류가 중복(alreadyMember=true)보다 먼저다")
+		void completedCrew_alreadyMember_statusFirst() {
+			// given
+			Crew crew = crewWithStatus(CrewStatus.COMPLETED, 5, 2, false);
+
+			// when & then
+			assertRejectedWithoutChange(crew, () -> crew.addMemberSkipCapacityCheck("user2", true),
+					ErrorCode.CREW_NOT_RECRUITING);
+		}
+	}
+
+	@Nested
+	@DisplayName("addMemberWithCapacityPrecheck — 공개 조건부 가입의 매진 사전 검사")
+	class AddMemberWithCapacityPrecheck {
+
+		@Test
+		@DisplayName("매진 크루에 이미 가입한 유저는 매진보다 중복(CREW_ALREADY_JOINED)이 먼저다")
+		void fullCrew_alreadyMember_duplicateFirst() {
+			// given — 정원 3, 이미 3명
+			Crew crew = recruitingCrew(3, 3);
+
+			// when & then
+			assertRejectedWithoutChange(crew, () -> crew.addMemberWithCapacityPrecheck("user2", true),
+					ErrorCode.CREW_ALREADY_JOINED);
+		}
+
+		@Test
+		@DisplayName("매진 크루에 신규 유저가 요청하면 CREW_FULL 예외가 발생한다")
+		void fullCrew_newUser_throwsFull() {
+			// given
+			Crew crew = recruitingCrew(3, 3);
+
+			// when & then
+			assertRejectedWithoutChange(crew, () -> crew.addMemberWithCapacityPrecheck("newUser", false),
+					ErrorCode.CREW_FULL);
+		}
+
+		@Test
+		@DisplayName("상태 오류가 중복(alreadyMember=true)보다 먼저다")
+		void completedCrew_alreadyMember_statusFirst() {
+			// given
+			Crew crew = crewWithStatus(CrewStatus.COMPLETED, 5, 2, false);
+
+			// when & then
+			assertRejectedWithoutChange(crew, () -> crew.addMemberWithCapacityPrecheck("user2", true),
+					ErrorCode.CREW_NOT_RECRUITING);
+		}
+
+		@Test
+		@DisplayName("빈자리가 있는 신규 유저는 멤버로 추가되고 인원이 1 늘어난다")
+		void openCrew_newUser_succeeds() {
+			// given
+			Crew crew = recruitingCrew(3, 2);
+
+			// when
+			CrewMember member = crew.addMemberWithCapacityPrecheck("newUser", false);
+
+			// then
+			assertThat(member.getUserId()).isEqualTo("newUser");
+			assertThat(crew.getCurrentMembers()).isEqualTo(3);
+			assertThat(crew.getMembers()).hasSize(3);
 		}
 	}
 
@@ -465,7 +541,7 @@ class CrewTest {
 			// When & Then
 			assertThatThrownBy(() -> crew.addMember(userId)).isInstanceOf(BusinessException.class)
 				.extracting("errorCode").isEqualTo(standardError);
-			assertThatThrownBy(() -> crew.addMemberSkipCapacityCheck(userId))
+			assertThatThrownBy(() -> crew.addMemberSkipCapacityCheck(userId, "leader".equals(userId)))
 				.isInstanceOf(BusinessException.class).extracting("errorCode").isEqualTo(conditionalError);
 			assertThat(crew.getMembers()).containsExactlyElementsOf(membersBefore);
 			assertThat(crew.getCurrentMembers()).isEqualTo(1);
@@ -897,6 +973,16 @@ class CrewTest {
 	}
 
 	// --- 헬퍼 메서드 ---
+
+	/** 거절 예외와 함께 멤버 목록·인원이 그대로인지 확인 */
+	private void assertRejectedWithoutChange(Crew crew, ThrowingCallable call, ErrorCode expected) {
+		int countBefore = crew.getCurrentMembers();
+		int sizeBefore = crew.getMembers().size();
+		assertThatThrownBy(call).isInstanceOf(BusinessException.class)
+				.extracting("errorCode").isEqualTo(expected);
+		assertThat(crew.getCurrentMembers()).isEqualTo(countBefore);
+		assertThat(crew.getMembers()).hasSize(sizeBefore);
+	}
 
 	private Crew recruitingCrew(int maxMembers, int currentMembers) {
 		return crewWithStatus(CrewStatus.RECRUITING, maxMembers, currentMembers, false);

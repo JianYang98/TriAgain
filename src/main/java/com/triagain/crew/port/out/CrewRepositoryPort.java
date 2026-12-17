@@ -32,6 +32,9 @@ public interface CrewRepositoryPort {
 	/** ID로 크루 조회 — 크루 상세·수정 시 사용 */
 	Optional<Crew> findById(String id);
 
+	/** 크루 1행만 조회, 멤버 목록 미적재 — 가입 승인 사전 검증(공개·상태·마감) 전용 */
+	Optional<Crew> findByIdWithoutMembers(String id);
+
 	/** 비관적 락으로 크루 조회 — 동시 참여 시 정원 초과 방지 */
 	Optional<Crew> findByIdWithLock(String id);
 
@@ -40,6 +43,12 @@ public interface CrewRepositoryPort {
 
 	/** 초대코드로 크루 조회 — 크루 참여 시 사용 */
 	Optional<Crew> findByInviteCode(String inviteCode);
+
+	/** 초대코드로 크루 1행만 조회, 멤버 목록 미적재 — 초대코드 CONDITIONAL 가입 사전 검증 전용 */
+	Optional<Crew> findByInviteCodeWithoutMembers(String inviteCode);
+
+	/** 요청자가 이미 크루원인지 — 멤버 목록을 읽지 않고 존재만 확인 */
+	boolean isMember(String crewId, String userId);
 
 	/** 유저의 크루 목록 조회 — 홈 화면 크루 리스트에 사용 */
 	List<Crew> findAllByUserId(String userId);

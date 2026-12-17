@@ -210,6 +210,24 @@ class JoinCrewConcurrencyE2eTest extends E2eTestBase {
 			.isEqualTo(1);
 	}
 
+	@Test
+	@DisplayName("isMember — 가입 행이 있으면 true, 없으면 false (파생 쿼리 existsByCrewIdAndUserId 실DB)")
+	void isMember_returnsTrueOnlyWhenMembershipRowExists() {
+		// Given: 리더만 가입한 크루
+		String leaderId = "im-leader-" + System.nanoTime();
+		String outsiderId = "im-outsider-" + System.nanoTime();
+		String crewId = IdGenerator.generate("CREW");
+		createUser(leaderId);
+		createUser(outsiderId);
+		crewRepositoryPort.save(buildPublicRecruitingCrew(crewId, leaderId, 10, 1));
+		crewRepositoryPort.saveMember(CrewMember.createLeader(leaderId, crewId));
+
+		// When & Then
+		assertThat(crewRepositoryPort.isMember(crewId, leaderId)).isTrue();
+		assertThat(crewRepositoryPort.isMember(crewId, outsiderId)).isFalse();
+		assertThat(crewRepositoryPort.isMember("no-such-crew", leaderId)).isFalse();
+	}
+
 	private Crew buildPublicRecruitingCrew(String crewId, String leaderId,
 			int maxMembers, int currentMembers) {
 		return Crew.of(

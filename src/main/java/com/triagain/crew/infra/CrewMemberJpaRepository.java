@@ -30,4 +30,7 @@ public interface CrewMemberJpaRepository extends JpaRepository<CrewMemberJpaEnti
 
 	/** 특정 크루의 특정 멤버 삭제 — 크루 탈퇴 시 사용 */
 	void deleteByCrewIdAndUserId(String crewId, String userId);
+
+	/** 크루·유저 가입 여부 — CONDITIONAL 가입의 중복 사전 검사용, (crew_id, user_id) 유니크 인덱스 사용 */
+	boolean existsByCrewIdAndUserId(String crewId, String userId);
 }

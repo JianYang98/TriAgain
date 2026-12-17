@@ -94,9 +94,11 @@ public class JoinCrewByInviteCodeService
 	/** 조건부 원자적 UPDATE 가입(초대코드 경로) — 정원=DB predicate, 중복=유니크 제약, isPublic 검증 없음(초대코드는 비공개 우회 의도) */
 	private JoinByInviteCodeResult doJoinConditional(
 			JoinByInviteCodeCommand command) {
-		Crew crew = crewRepositoryPort.findByInviteCode(command.inviteCode())
+		Crew crew = crewRepositoryPort.findByInviteCodeWithoutMembers(command.inviteCode())
 			.orElseThrow(() -> new BusinessException(ErrorCode.INVALID_INVITE_CODE));
-		CrewMember member = crew.addMemberSkipCapacityCheck(command.userId());
+		crew.validateJoinable(); // 메모리 검사(상태·기한)를 다 통과한 요청에만 가입 여부를 DB에 묻는다
+		boolean alreadyMember = crewRepositoryPort.isMember(crew.getId(), command.userId());
+		CrewMember member = crew.addMemberSkipCapacityCheck(command.userId(), alreadyMember);
 		if (crewRepositoryPort.incrementMembersIfNotFull(crew.getId()) == 0) {
 			throw new BusinessException(ErrorCode.CREW_FULL);
 		}

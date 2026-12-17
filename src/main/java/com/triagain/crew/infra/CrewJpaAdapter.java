@@ -82,6 +82,12 @@ public class CrewJpaAdapter implements CrewRepositoryPort {
 				});
 	}
 
+	/** 크루 1행만 조회, 멤버 목록 미적재 — 가입 승인 사전 검증(공개·상태·마감) 전용 */
+	@Override
+	public Optional<Crew> findByIdWithoutMembers(String id) {
+		return crewJpaRepository.findById(id).map(CrewJpaEntity::toDomain);
+	}
+
 	/** 낙관적 락으로 멤버 수 갱신 — version 불일치 시 0 반환 */
 	@Override
 	public int updateCurrentMembersWithVersion(String id, int currentMembers, Long version) {
@@ -106,6 +112,18 @@ public class CrewJpaAdapter implements CrewRepositoryPort {
 					List<CrewMemberJpaEntity> members = crewMemberJpaRepository.findByCrewId(entity.getId());
 					return entity.toDomainWithMembers(members);
 				});
+	}
+
+	/** 초대코드로 크루 1행만 조회, 멤버 목록 미적재 — 초대코드 CONDITIONAL 가입 사전 검증 전용 */
+	@Override
+	public Optional<Crew> findByInviteCodeWithoutMembers(String inviteCode) {
+		return crewJpaRepository.findByInviteCode(inviteCode).map(CrewJpaEntity::toDomain);
+	}
+
+	/** 요청자가 이미 크루원인지 — 멤버 목록을 읽지 않고 존재만 확인 */
+	@Override
+	public boolean isMember(String crewId, String userId) {
+		return crewMemberJpaRepository.existsByCrewIdAndUserId(crewId, userId);
 	}
 
 	/** 유저의 크루 목록 조회 — 홈 화면 크루 리스트에 사용 */
