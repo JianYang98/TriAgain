@@ -28,10 +28,14 @@ sequenceDiagram
     Controller->>Service: joinCrew(userId, crewId)
     Note over Service,DB: 단일 트랜잭션
 
-    Service->>CrewRepo: findById(crewId)
-    CrewRepo->>DB: SELECT crew + members
+    Service->>CrewRepo: findByIdWithoutMembers(crewId)
+    CrewRepo->>DB: SELECT crews 1행
     DB-->>Service: Crew
-    Service->>Service: 공개 여부·가입 가능 상태·마감·기존 멤버 검증
+    Service->>Service: 공개 여부·가입 가능 상태·마감 검증
+    Service->>MemberRepo: isMember(crewId, userId)
+    MemberRepo->>DB: SELECT crew_members 존재 여부<br/>(crew_id, user_id)
+    DB-->>Service: true / false
+    Service->>Service: 기존 멤버 검증
 
     break 조회 시점에 이미 만원
         Service-->>Controller: CR002 CREW_FULL (쓰기 전)
@@ -63,7 +67,7 @@ sequenceDiagram
     end
 ```
 
-초대코드 가입은 첫 조회가 `findByInviteCode(inviteCode)`이고 공개 여부와 조회 시점 정원 검사를 생략한다. 나머지 조건부 UPDATE와 멤버 INSERT 흐름은 같다.
+초대코드 가입은 첫 조회가 `findByInviteCodeWithoutMembers(inviteCode)`이고 공개 여부와 조회 시점 정원 검사를 생략한다. 나머지 조건부 UPDATE와 멤버 INSERT 흐름은 같다.
 
 ## 3. 동시성 보장
 
