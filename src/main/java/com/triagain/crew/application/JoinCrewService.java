@@ -131,12 +131,14 @@ public class JoinCrewService implements JoinCrewUseCase {
 
 	/** 조건부 원자적 UPDATE 가입 — 정원은 DB predicate, 중복은 유니크 제약(재시도 없음) */
 	private JoinCrewResult doJoinConditional(JoinCrewCommand command) {
-		Crew crew = crewRepositoryPort.findById(command.crewId())
+		Crew crew = crewRepositoryPort.findByIdWithoutMembers(command.crewId())
 			.orElseThrow(() -> new BusinessException(ErrorCode.CREW_NOT_FOUND));
 		if (!crew.isPublic()) {
 			throw new BusinessException(ErrorCode.CREW_NOT_PUBLIC);
 		}
-		CrewMember member = crew.addMemberWithCapacityPrecheck(command.userId());
+		crew.validateJoinable(); // 메모리 검사(상태·기한)를 다 통과한 요청에만 가입 여부를 DB에 묻는다
+		boolean alreadyMember = crewRepositoryPort.isMember(crew.getId(), command.userId());
+		CrewMember member = crew.addMemberWithCapacityPrecheck(command.userId(), alreadyMember);
 		if (crewRepositoryPort.incrementMembersIfNotFull(crew.getId()) == 0) {
 			throw new BusinessException(ErrorCode.CREW_FULL);
 		}

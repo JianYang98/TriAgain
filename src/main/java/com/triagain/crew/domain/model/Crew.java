@@ -135,19 +135,19 @@ public class Crew {
 		}
 	}
 
-	/** 조건부 UPDATE 전략용 멤버 추가 — 정원은 DB predicate, 상태·마감·중복은 도메인에서 검증 */
-	public CrewMember addMemberSkipCapacityCheck(String userId) {
-		return addMemberForConditional(userId, false);
+	/** 조건부 UPDATE 전략용 멤버 추가 — 정원은 DB predicate, 중복 여부는 호출자가 DB에서 확인해 넘긴다 */
+	public CrewMember addMemberSkipCapacityCheck(String userId, boolean alreadyMember) {
+		return addMemberForConditional(userId, alreadyMember, false);
 	}
 
-	/** 공개 CONDITIONAL 가입의 매진 사전 검사 — 최종 정원 보호는 여전히 DB UPDATE가 담당한다. */
-	public CrewMember addMemberWithCapacityPrecheck(String userId) {
-		return addMemberForConditional(userId, true);
+	/** 공개 CONDITIONAL 가입의 매진 사전 검사 — 중복 여부는 호출자가 넘긴다. 최종 정원 보호는 DB UPDATE */
+	public CrewMember addMemberWithCapacityPrecheck(String userId, boolean alreadyMember) {
+		return addMemberForConditional(userId, alreadyMember, true);
 	}
 
-	private CrewMember addMemberForConditional(String userId, boolean checkCapacity) {
+	private CrewMember addMemberForConditional(String userId, boolean alreadyMember, boolean checkCapacity) {
 		validateJoinable();
-		if (isAlreadyMember(userId)) {
+		if (alreadyMember) {
 			throw new BusinessException(ErrorCode.CREW_ALREADY_JOINED);
 		}
 		if (checkCapacity && isFull()) {

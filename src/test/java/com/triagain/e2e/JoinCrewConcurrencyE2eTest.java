@@ -208,6 +208,31 @@ class JoinCrewConcurrencyE2eTest extends E2eTestBase {
 		assertThat(membershipCount.intValue())
 			.withFailMessage("멤버십 행이 1이어야 하지만 %d건 (유니크 제약 미작동)", membershipCount.intValue())
 			.isEqualTo(1);
+
+		// 늦은 요청이 UPDATE 뒤 INSERT에서 실패해도 인원 증가가 롤백되어 current_members = 리더 1 + 가입 1
+		List<?> currentMembersList = entityManager
+			.createNativeQuery("SELECT current_members FROM crews WHERE id = :crewId")
+			.setParameter("crewId", crewId)
+			.getResultList();
+		assertThat(((Number) currentMembersList.get(0)).intValue()).isEqualTo(2);
+	}
+
+	@Test
+	@DisplayName("isMember — 가입 행이 있으면 true, 없으면 false (파생 쿼리 existsByCrewIdAndUserId 실DB)")
+	void isMember_returnsTrueOnlyWhenMembershipRowExists() {
+		// Given: 리더만 가입한 크루
+		String leaderId = "im-leader-" + System.nanoTime();
+		String outsiderId = "im-outsider-" + System.nanoTime();
+		String crewId = IdGenerator.generate("CREW");
+		createUser(leaderId);
+		createUser(outsiderId);
+		crewRepositoryPort.save(buildPublicRecruitingCrew(crewId, leaderId, 10, 1));
+		crewRepositoryPort.saveMember(CrewMember.createLeader(leaderId, crewId));
+
+		// When & Then
+		assertThat(crewRepositoryPort.isMember(crewId, leaderId)).isTrue();
+		assertThat(crewRepositoryPort.isMember(crewId, outsiderId)).isFalse();
+		assertThat(crewRepositoryPort.isMember("no-such-crew", leaderId)).isFalse();
 	}
 
 	private Crew buildPublicRecruitingCrew(String crewId, String leaderId,
