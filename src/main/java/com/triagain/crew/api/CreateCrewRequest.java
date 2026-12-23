@@ -15,7 +15,7 @@ import com.triagain.crew.domain.vo.VerificationType;
 
 public record CreateCrewRequest(
 		@NotBlank @Size(max = 50) String name,
-		@NotBlank @Size(max = 500) String goal,
+		@NotBlank @Size(max = 255) String goal,
 		@NotBlank @Size(max = 50) String verificationContent,
 		@NotNull VerificationType verificationType,
 		@Min(1) @Max(10) int maxMembers,

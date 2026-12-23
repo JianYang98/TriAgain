@@ -510,7 +510,7 @@
 | 필드 | 필수 | 규칙 |
 |---|---|---|
 | `name` | 예 | 공백 불가, 최대 50자 |
-| `goal` | 예 | 공백 불가, 최대 500자 |
+| `goal` | 예 | 공백 불가, 최대 255자 |
 | `verificationContent` | 예 | 공백 불가, 최대 50자 |
 | `verificationType` | 예 | `TEXT`, `PHOTO` |
 | `maxMembers` | 예 | `1~10` |
