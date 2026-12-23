@@ -106,7 +106,7 @@ sequenceDiagram
     participant Redis as Redis (approve.lua)
 
     Client->>Service: POST /crews/{crewId}/join
-    Service->>DB: findById (크루·멤버 조회만, 쓰기 없음)
+    Service->>DB: findByIdWithoutMembers (크루 1행 조회, 쓰기 없음)
     Service->>Service: PUBLIC → validateJoinable() (상태 → 마감)
     Service->>Service: confirmedAt = Clock 시각 → Asia/Seoul, 밀리초
     Service->>Redis: EVAL approve (members, meta, pending)
