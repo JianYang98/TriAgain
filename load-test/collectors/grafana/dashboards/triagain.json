@@ -515,7 +515,7 @@
       "type": "timeseries",
       "gridPos": {
         "h": 8,
-        "w": 24,
+        "w": 12,
         "x": 0,
         "y": 40
       },
@@ -540,6 +540,67 @@
       ],
       "description": "JVM이 메모리를 회수하기 위해 GC를 얼마나 자주 수행하는지 확인합니다.\n\n최근 5초 동안 누적 GC 발생 횟수의 변화를 초당 발생 횟수로 환산한 추정값입니다.\n\n• 0회/초: 새로운 GC 발생이 관측되지 않음  \n• 0.25회/초: 평균적으로 약 4초에 1회에 해당하는 발생률  \n• 2회/초: 평균적으로 초당 2회에 해당하는 발생률\n\n최근 5초를 반복해서 계산하므로 GC가 한 번만 발생해도 그래프의 봉우리가 몇 초간 유지될 수 있습니다. 봉우리의 지속시간은 GC 실행시간이나 실제 발생 횟수를 의미하지 않습니다.\n\n발생 빈도가 증가하면 객체 생성량 증가 또는 메모리 압박 가능성을 확인합니다. 단, 잦은 GC가 반드시 성능 저하를 의미하지는 않으므로 정지시간 및 HTTP 응답시간과 함께 판단합니다.",
       "id": 19
+    },
+    {
+      "title": "JVM Heap 할당 (MiB/s · KiB/요청)",
+      "type": "timeseries",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 40
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix: MiB/s",
+          "min": 0,
+          "custom": {
+            "axisPlacement": "left"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "B"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "suffix: KiB/요청"
+              },
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              }
+            ]
+          }
+        ]
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(jvm_gc_memory_allocated_bytes_total{application=\"triagain\"}[10s])) / 1048576",
+          "legendFormat": "JVM 힙 할당률",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "PBFA97CFB590B2093"
+          },
+          "interval": "1s"
+        },
+        {
+          "refId": "B",
+          "expr": "sum(rate(jvm_gc_memory_allocated_bytes_total{application=\"triagain\"}[10s])) / (sum(rate(http_server_requests_seconds_count{application=\"triagain\", uri!~\"/actuator(/.*)?\"}[10s])) > 50) / 1024",
+          "legendFormat": "HTTP 응답당 할당량",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "PBFA97CFB590B2093"
+          },
+          "interval": "1s"
+        }
+      ],
+      "description": "최근 10초 기준으로 왼쪽은 JVM 힙 할당률(MiB/s), 오른쪽은 HTTP 응답당 할당량(KiB/요청, Actuator 제외)입니다. 저부하에서 값이 튀는 것을 줄이기 위해 응답률이 50 RPS 이하이면 오른쪽 값을 숨깁니다.",
+      "id": 26
     },
     {
       "id": 20,

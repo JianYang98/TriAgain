@@ -24,6 +24,7 @@ http_bucket_raw|sum by (le, status) (http_server_requests_seconds_bucket{uri!~"/
 gc_pause_rate|rate(jvm_gc_pause_seconds_sum[5s])
 gc_pause_sum_raw|jvm_gc_pause_seconds_sum
 gc_pause_count_raw|jvm_gc_pause_seconds_count
+gc_allocated_raw|jvm_gc_memory_allocated_bytes_total
 heap_used|jvm_memory_used_bytes{area="heap"}
 heap_max|jvm_memory_max_bytes{area="heap"}
 process_cpu|process_cpu_usage
