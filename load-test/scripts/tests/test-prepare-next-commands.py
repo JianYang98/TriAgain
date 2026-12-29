@@ -208,8 +208,8 @@ esac""")
                 self.assertIn("k6 부하 테스트 창", output)
                 self.assertEqual("-warmup" in output.splitlines()[-1], "--warmup" in extra)
 
-    def assert_stops_before_database(self, message):
-        code, output, errors = self.prepare(extra=("--redis",))
+    def assert_stops_before_database(self, message, python_options=()):
+        code, output, errors = self.prepare(python_options, extra=("--redis",))
         self.assertEqual((code, output), (2, ""), errors)
         self.assertIn(message, errors)
         self.assertFalse(self.psql_called.exists())
@@ -219,7 +219,17 @@ esac""")
     def test_redis_ping_failure_stops_before_database(self):
         self.setup_redis()
         self.write_docker(ping="echo refused >&2; exit 1")
-        self.assert_stops_before_database("PING")
+        self.assert_stops_before_database("Redis 서버에 연결할 수 없습니다")
+        inject = """
+import runpy
+import subprocess
+import sys
+from unittest.mock import patch
+
+with patch("subprocess.run", side_effect=subprocess.TimeoutExpired("docker", 10)):
+    runpy.run_path(sys.argv.pop(1), run_name="__main__")
+"""
+        self.assert_stops_before_database("10초 안에 응답이 없습니다", ("-c", inject))
 
     def test_redis_leftover_queue_stops_before_database(self):
         self.setup_redis()

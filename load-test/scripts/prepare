@@ -99,10 +99,18 @@ def redis_problem(redis):
         try:
             proc = subprocess.run(redis["cli"].split() + args, stdin=subprocess.DEVNULL,
                                   text=True, capture_output=True, timeout=10)
-        except (OSError, subprocess.TimeoutExpired) as exc:
-            return f"{name} 실행 실패: {exc}"
-        if proc.returncode != 0 or proc.stdout.strip() != expected:
-            return f"{name} 결과가 {expected}이 아닙니다: {(proc.stdout + proc.stderr).strip()[-500:]}"
+            cause = (proc.stdout + proc.stderr).strip()[-500:]
+        except subprocess.TimeoutExpired:
+            proc, cause = None, "10초 안에 응답이 없습니다"
+        except OSError as exc:
+            proc, cause = None, str(exc)
+        if proc is None or proc.returncode != 0 or proc.stdout.strip() != expected:
+            if name == "PING":
+                return ("Redis 서버에 연결할 수 없습니다.\n확인할 것:\n"
+                        "  1. Redis EC2와 그 안의 Redis 컨테이너가 켜져 있는지\n"
+                        "  2. 이 서버의 redis-cli 컨테이너가 켜져 있는지 (docker start redis-cli)\n"
+                        f"  3. {REDIS_CONFIG}의 host와 port가 맞는지\n원인: {cause}")
+            return f"{name} 결과가 {expected}이 아닙니다: {cause}"
     return None
 
 
@@ -159,7 +167,7 @@ def main():
             fail(f"Redis 초기화에 필요한 도구나 파일이 없습니다: {', '.join(missing)}")
         problem = redis_problem(redis)
         if problem:
-            fail(f"Redis 사전 확인 실패(DB 쓰기 전): {problem}")
+            fail(f"{problem}\n크루는 만들지 않았습니다.")
 
     started = dt.datetime.now(KST).replace(microsecond=0)
     start_date = started.date() + dt.timedelta(days=7)
