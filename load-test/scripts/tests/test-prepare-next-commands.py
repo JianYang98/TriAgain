@@ -37,11 +37,11 @@ class PrepareNextCommandsTest(unittest.TestCase):
         script.write_text("#!/bin/sh\n" + command + "\n")
         script.chmod(0o700)
 
-    def prepare(self, python_options=(), *, rps=150, requests=1200):
+    def prepare(self, python_options=(), *, rps=150, requests=1200, extra=("--warmup",), env=None):
         command = [sys.executable, *python_options, str(PREPARE), "--config", str(self.config),
-                   "--rps", str(rps), "--capacity", "10", "--requests", str(requests), "--warmup"]
+                   "--rps", str(rps), "--capacity", "10", "--requests", str(requests), *extra]
         result = subprocess.run(command, text=True, capture_output=True,
-                                env={**os.environ, "PATH": str(self.bin)})
+                                env={**os.environ, "HOME": str(self.home), "PATH": str(self.bin), **(env or {})})
         return result.returncode, result.stdout, result.stderr
 
     def test_success_prints_runnable_blocks_with_the_same_conditions(self):
@@ -142,6 +142,168 @@ with patch("os.fsync", side_effect=[None, OSError("log sync failed")]):
         self.assertIn("커밋은 확인됐지만 결과 로그 기록 실패", errors)
         self.assertNotIn("수집기 창", errors)
         self.assertNotIn("k6 부하 테스트 창", errors)
+
+    def setup_redis(self):
+        self.docker_calls = self.home / "docker-calls"
+        self.psql_called = self.home / "psql-called"
+        self.init_calls = self.home / "init-calls"
+        self.redis_config = self.home / "load-test/redis-experiment.json"
+        self.redis_config.parent.mkdir()
+        self.redis_config.write_text(json.dumps(
+            {"host": "192.0.2.10", "port": 6380, "namespace": "prodexp", "run_id": "r1"}))
+        lua = self.home / "redis-exp/src/main/resources/redis/crew-join/initialize-crew-join.lua"
+        lua.parent.mkdir(parents=True)
+        lua.touch()
+        (self.bin / "bash").symlink_to("/bin/bash")
+        self.write_command("bin/jq", "exit 0")
+        self.write_command("bin/psql", f': > "{self.psql_called}"\nprintf "%s\\n" PREPARE_COMMIT_CONFIRMED')
+        self.write_docker()
+        self.write_init("exit 0")
+
+    def write_docker(self, ping="echo PONG", pending="echo 0", processing="echo 0"):
+        self.write_command("bin/docker", f"""printf '%s\\n' "$*" >> "{self.docker_calls}"
+case "$*" in
+  *" PING") {ping} ;;
+  *":pending") {pending} ;;
+  *":processing") {processing} ;;
+esac""")
+
+    def write_init(self, command):
+        self.write_command("redis-exp/scripts/crew-join-redis.sh",
+                           f"""printf '%s\\n' "$*" "$REDIS_CLI" "$PSQL" \\
+  "$PGHOST|$PGPORT|$PGUSER|$PGDATABASE|$PGSSLMODE|$PGOPTIONS|$PGPASSFILE|$PGHOSTADDR" >> "{self.init_calls}"
+{command}""")
+
+    def test_without_redis_never_touches_redis(self):
+        calls = self.home / "docker-calls"
+        self.write_command("bin/docker", f': > "{calls}"')
+        code, output, errors = self.prepare()
+        self.assertEqual((code, errors), (0, ""))
+        self.assertNotIn("Redis", output)
+        self.assertFalse(calls.exists())
+
+    def test_redis_initializes_the_committed_crew_then_prints_commands(self):
+        self.setup_redis()
+        cli = "docker exec -i redis-cli redis-cli --raw -e -h 192.0.2.10 -p 6380 -n 0"
+        for extra in (("--redis",), ("--redis", "--warmup")):
+            with self.subTest(extra=extra):
+                for path in (self.init_calls, self.docker_calls):
+                    path.unlink(missing_ok=True)
+                for path in self.log_root.glob("prepare/*.log"):
+                    path.unlink()  # 같은 초에 다시 실행해도 크루 ID 중복 가드에 걸리지 않게
+                code, output, errors = self.prepare(extra=extra, env={"PGHOSTADDR": "192.0.2.99"})
+                self.assertEqual((code, errors), (0, ""))
+                crew_id = re.search(r"크루 ID: (\S+)", output).group(1)
+                self.assertTrue(self.init_calls.exists(), "Redis init이 호출되지 않았다")
+                self.assertEqual(self.init_calls.read_text().splitlines(), [
+                    f"init prodexp r1 {crew_id}", cli, "psql -w",
+                    'localhost|5432|prepare_user|triagain_test|disable|-c search_path="public"|'
+                    f"{self.home}/.pgpass|",
+                ])
+                prefix = "triagain:crew-join:{prodexp:r1}"
+                check = [f"{cli[7:]} {command}" for command in
+                         ("PING", f"LLEN {prefix}:pending", f"LLEN {prefix}:processing")]
+                self.assertEqual(self.docker_calls.read_text().splitlines(), check * 2)
+                self.assertIn("Redis init: 성공", output)
+                self.assertIn("k6 부하 테스트 창", output)
+                self.assertEqual("-warmup" in output.splitlines()[-1], "--warmup" in extra)
+
+    def assert_stops_before_database(self, message):
+        code, output, errors = self.prepare(extra=("--redis",))
+        self.assertEqual((code, output), (2, ""), errors)
+        self.assertIn(message, errors)
+        self.assertFalse(self.psql_called.exists())
+        self.assertFalse(self.init_calls.exists())
+        self.assertFalse(self.log_root.exists())
+
+    def test_redis_ping_failure_stops_before_database(self):
+        self.setup_redis()
+        self.write_docker(ping="echo refused >&2; exit 1")
+        self.assert_stops_before_database("PING")
+
+    def test_redis_leftover_queue_stops_before_database(self):
+        self.setup_redis()
+        for queue in ("pending", "processing"):
+            with self.subTest(queue=queue):
+                self.write_docker(**{queue: "echo 1"})
+                self.assert_stops_before_database(f":{queue}")
+
+    def test_redis_invalid_config_stops_before_database(self):
+        self.setup_redis()
+        valid = json.loads(self.redis_config.read_text())
+        for broken in ({"host": "redis.example.invalid"}, {"host": 1}, {"port": "6379"}, {"port": True},
+                       {"port": 65536}, {"namespace": "a b"}, {"run_id": ""}, {"password": "x"}):
+            with self.subTest(broken=broken):
+                self.redis_config.write_text(json.dumps({**valid, **broken}))
+                self.assert_stops_before_database("Redis")
+        self.redis_config.write_text("{")
+        self.assert_stops_before_database("Redis 설정 파일")
+        self.redis_config.unlink()
+        self.assert_stops_before_database("Redis 설정 파일")
+
+    def test_redis_missing_tool_stops_before_database(self):
+        self.setup_redis()
+        for path in ("bin/bash", "bin/docker", "bin/jq", "redis-exp/scripts/crew-join-redis.sh",
+                     "redis-exp/src/main/resources/redis/crew-join/initialize-crew-join.lua"):
+            with self.subTest(missing=path):
+                target, hidden = self.home / path, self.home / "hidden"
+                target.rename(hidden)
+                self.assert_stops_before_database(target.name)
+                hidden.rename(target)
+
+    def assert_redis_failure_is_logged(self, state, python_options=()):
+        for path in self.log_root.glob("prepare/*.log"):
+            path.unlink()
+        code, output, errors = self.prepare(python_options, extra=("--redis",))
+        self.assertEqual((code, output), (4, ""), errors)
+        log_path, = self.log_root.glob("prepare/*.log")
+        result = log_path.read_text().split("\n\n")[1]
+        self.assertRegex(result, r"(?m)^실행 ID: \d{8}-\d{6}-rps150-cap10$")
+        self.assertRegex(result, r"(?m)^크루 ID: dbb-\d{8}-\d{6}$")
+        self.assertIn(f"\n결과: DB 커밋 확인 / Redis init {state}\n", result)
+        self.assertIn("triagain:crew-join:{prodexp:r1}", result)
+        for text in (errors, log_path.read_text()):
+            self.assertNotIn("run-rps-join-test.sh", text)
+            self.assertNotIn("TARGET_RPS=", text)
+            self.assertNotIn("preflight", text)
+
+    def test_redis_failure_before_any_write_is_logged_as_failed(self):
+        self.setup_redis()
+        for reason in ("CONNECTION: Redis PING failed", "init crew dbb-1: ALREADY_EXISTS_OR_PARTIAL (stopped)",
+                       "init crew dbb-1: INVALID_INPUT (stopped)"):
+            with self.subTest(reason=reason):
+                self.write_init(f"echo '{reason}' >&2; exit 4")
+                self.assert_redis_failure_is_logged("실패")
+        with self.subTest("커밋 후 큐 재확인"):
+            self.init_calls.unlink()
+            self.psql_called.unlink()
+            self.write_docker(processing=f'if [ -e "{self.psql_called}" ]; then echo 1; else echo 0; fi')
+            self.assert_redis_failure_is_logged("실패")
+            self.assertFalse(self.init_calls.exists())
+
+    def test_redis_ambiguous_failure_is_logged_as_unknown(self):
+        self.setup_redis()
+        self.write_init("echo 'Server closed the connection' >&2; exit 1")
+        self.assert_redis_failure_is_logged("결과 불명")
+        for error in ("subprocess.TimeoutExpired('init', 60)", "KeyboardInterrupt()"):
+            with self.subTest(error=error):
+                inject = f"""
+import runpy
+import subprocess
+import sys
+from unittest.mock import patch
+
+real_run = subprocess.run
+
+def run(command, **options):
+    if command[0] == "bash":
+        raise {error}
+    return real_run(command, **options)
+
+with patch("subprocess.run", run):
+    runpy.run_path(sys.argv.pop(1), run_name="__main__")
+"""
+                self.assert_redis_failure_is_logged("결과 불명", ("-c", inject))
 
 
 if __name__ == "__main__":
