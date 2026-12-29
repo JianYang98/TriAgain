@@ -19,8 +19,7 @@ from zoneinfo import ZoneInfo
 SQL_FILE = Path(__file__).resolve().parents[1] / "sql" / "prepare_crew.sql"
 KST = ZoneInfo("Asia/Seoul")
 REDIS_CONFIG = Path.home() / "load-test" / "redis-experiment.json"
-REDIS_INIT_SCRIPT = Path(os.environ.get("REDIS_INIT_SCRIPT")
-                         or Path.home() / "redis-exp" / "scripts" / "crew-join-redis.sh")
+REDIS_INIT_SCRIPT = Path.home() / "redis-exp" / "scripts" / "crew-join-redis.sh"
 # crew-join-redis.sh가 첫 쓰기 전에 멈췄음이 확실한 메시지. 종료 코드는 쓰기 전후가 겹쳐서 쓰지 않는다
 REDIS_NOT_WRITTEN = re.compile(
     r"CONNECTION: Redis PING failed|init crew \S+: (ALREADY_EXISTS_OR_PARTIAL|INVALID_INPUT)")

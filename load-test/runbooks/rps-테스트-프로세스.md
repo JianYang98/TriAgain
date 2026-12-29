@@ -70,7 +70,7 @@ Asia/Seoul 시각을 준비 시작 때 한 번 정하고 이름·로그 날짜·
 }
 ```
 
-초기화 스크립트의 기본 위치는 `~/redis-exp/scripts/crew-join-redis.sh`이고 `REDIS_INIT_SCRIPT`로 바꿀 수 있다. Lua도 저장소와 같은 폴더 구조로 함께 둔다.
+초기화 스크립트는 `~/redis-exp/scripts/crew-join-redis.sh`에 둔다. Lua도 저장소와 같은 폴더 구조로 함께 둔다.
 
 - **DB 쓰기 전:** 설정, 도구, `PING`, `pending`·`processing`이 0인지 확인한다. 하나라도 어긋나면 크루를 만들지 않고 종료 코드 2로 끝난다.
 - **DB 커밋 뒤:** 두 큐를 다시 확인하고 초기화한다. 성공해야 다음 실행 명령을 출력한다. 성공하지 못하면 종료 코드 4로 끝나고, 크루 ID·실행 ID(`RUN_ID`)와 아래 상태를 로그에 남긴다.
