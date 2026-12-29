@@ -4,6 +4,7 @@
 import argparse
 import datetime as dt
 import fcntl
+import ipaddress
 import json
 import os
 from pathlib import Path
@@ -11,11 +12,17 @@ import re
 import secrets
 import subprocess
 import sys
+import tempfile
 from zoneinfo import ZoneInfo
 
 
 SQL_FILE = Path(__file__).resolve().parents[1] / "sql" / "prepare_crew.sql"
 KST = ZoneInfo("Asia/Seoul")
+REDIS_CONFIG = Path.home() / "load-test" / "redis-experiment.json"
+REDIS_INIT_SCRIPT = Path.home() / "redis-exp" / "scripts" / "crew-join-redis.sh"
+# crew-join-redis.sh가 첫 쓰기 전에 멈췄음이 확실한 메시지. 종료 코드는 쓰기 전후가 겹쳐서 쓰지 않는다
+REDIS_NOT_WRITTEN = re.compile(
+    r"CONNECTION: Redis PING failed|init crew \S+: (ALREADY_EXISTS_OR_PARTIAL|INVALID_INPUT)")
 
 
 def fail(message):
@@ -59,24 +66,107 @@ def load_config(path):
     return cfg
 
 
+def load_redis_config():
+    try:
+        cfg = json.loads(REDIS_CONFIG.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        fail(f"Redis 설정 파일을 읽을 수 없습니다: {exc}")
+    if not isinstance(cfg, dict) or set(cfg) != {"host", "port", "namespace", "run_id"}:
+        fail("Redis 설정 키는 host, port, namespace, run_id만 허용합니다")
+    try:
+        if not isinstance(cfg["host"], str):
+            raise ValueError
+        ipaddress.IPv4Address(cfg["host"])
+    except ValueError:
+        fail("Redis host는 IPv4 주소여야 합니다")
+    if type(cfg["port"]) is not int or not 1 <= cfg["port"] <= 65535:
+        fail("Redis port는 1~65535 정수여야 합니다")
+    for key in ("namespace", "run_id"):
+        if not isinstance(cfg[key], str) or not re.fullmatch(r"[A-Za-z0-9_-]+", cfg[key]):
+            fail(f"Redis {key}는 영문, 숫자, _, -만 허용합니다")
+    cfg["prefix"] = f"triagain:crew-join:{{{cfg['namespace']}:{cfg['run_id']}}}"
+    # crew-join-redis.sh의 REDIS_CLI와 같은 명령. 값은 위에서 검증해 공백이 없다
+    cfg["cli"] = f"docker exec -i redis-cli redis-cli --raw -e -h {cfg['host']} -p {cfg['port']} -n 0"
+    return cfg
+
+
+def redis_problem(redis):
+    """새 회차를 받을 수 없는 이유. 문제가 없으면 None."""
+    for args, expected in ((["PING"], "PONG"), (["LLEN", redis["prefix"] + ":pending"], "0"),
+                           (["LLEN", redis["prefix"] + ":processing"], "0")):
+        name = " ".join(args)
+        try:
+            proc = subprocess.run(redis["cli"].split() + args, stdin=subprocess.DEVNULL,
+                                  text=True, capture_output=True, timeout=10)
+            cause = (proc.stdout + proc.stderr).strip()[-500:]
+        except subprocess.TimeoutExpired:
+            proc, cause = None, "10초 안에 응답이 없습니다"
+        except OSError as exc:
+            proc, cause = None, str(exc)
+        if proc is None or proc.returncode != 0 or proc.stdout.strip() != expected:
+            if name == "PING":
+                return ("Redis 서버에 연결할 수 없습니다.\n확인할 것:\n"
+                        "  1. Redis EC2와 그 안의 Redis 컨테이너가 켜져 있는지\n"
+                        "  2. 이 서버의 redis-cli 컨테이너가 켜져 있는지 (docker start redis-cli)\n"
+                        f"  3. {REDIS_CONFIG}의 host와 port가 맞는지\n원인: {cause}")
+            return f"{name} 결과가 {expected}이 아닙니다: {cause}"
+    return None
+
+
+def init_redis(redis, cfg, crew_id, base_env):
+    """커밋된 크루를 Redis에 초기화한다. (상태, 상세)를 반환하며 상태는 성공, 실패, 결과 불명 중 하나다."""
+    called = False
+    try:
+        problem = redis_problem(redis)
+        if problem:
+            return "실패", problem
+        env = {**base_env, "HOME": str(Path.home()), "PGHOST": cfg["host"], "PGPORT": str(cfg["port"]),
+               "PGUSER": cfg["user"], "PGDATABASE": cfg["database"],
+               "PGOPTIONS": f'-c search_path="{cfg["schema"]}"', "PSQL": "psql -w", "REDIS_CLI": redis["cli"],
+               **{key: value for key, value in os.environ.items() if key.startswith("DOCKER_")}}
+        # 파이프 대신 파일로 받는다. 시간 초과 뒤 남은 docker 프로세스가 파이프를 쥐면 끝나지 않는다
+        with tempfile.TemporaryFile("w+", encoding="utf-8", errors="replace") as output:
+            called = True
+            proc = subprocess.run(["bash", str(REDIS_INIT_SCRIPT), "init", redis["namespace"], redis["run_id"], crew_id],
+                                  env=env, stdin=subprocess.DEVNULL, stdout=output, stderr=subprocess.STDOUT, timeout=60)
+            output.seek(0)
+            detail = output.read().strip()[-1000:]
+    except (OSError, subprocess.TimeoutExpired, KeyboardInterrupt) as exc:
+        return ("결과 불명" if called else "실패"), f"{type(exc).__name__}: {exc}"
+    if proc.returncode == 0:
+        return "성공", detail
+    return ("실패" if REDIS_NOT_WRITTEN.search(detail) else "결과 불명"), f"init 종료 코드 {proc.returncode}: {detail}"
+
+
 def main():
     parser = argparse.ArgumentParser(prog="prepare")
     parser.add_argument("--rps", required=True, type=positive)
     parser.add_argument("--capacity", required=True, type=positive)
     parser.add_argument("--requests", required=True, type=positive)
     parser.add_argument("--warmup", action="store_true")
+    parser.add_argument("--redis", action="store_true", help="커밋한 크루를 Redis에도 초기화")
     parser.add_argument("--config", default=os.environ.get("PREPARE_CONFIG"))
     args = parser.parse_args()
     if not args.config:
         fail("--config 또는 PREPARE_CONFIG가 필요합니다")
-    if args.capacity > 1000:
-        fail("capacity는 1~1000이어야 합니다")
+    if args.capacity > 10_000:
+        fail("capacity는 1~10000이어야 합니다")
     if args.requests < args.rps:
         fail(f"목표 {args.rps} RPS에서는 총 요청 수(--requests)가 최소 {args.rps}건이어야 합니다. "
              f"입력한 총 요청 수는 {args.requests}건입니다.")
     cfg = load_config(args.config)
     if not SQL_FILE.is_file() or not shutil_which("psql"):
         fail("psql 또는 prepare_crew.sql을 찾을 수 없습니다")
+    redis = load_redis_config() if args.redis else None
+    if redis:
+        missing = [tool for tool in ("bash", "docker", "jq") if not shutil_which(tool)]
+        lua = REDIS_INIT_SCRIPT.parent.parent / "src/main/resources/redis/crew-join/initialize-crew-join.lua"
+        missing += [str(path) for path in (REDIS_INIT_SCRIPT, lua) if not path.is_file()]
+        if missing:
+            fail(f"Redis 초기화에 필요한 도구나 파일이 없습니다: {', '.join(missing)}")
+        problem = redis_problem(redis)
+        if problem:
+            fail(f"{problem}\n크루는 만들지 않았습니다.")
 
     started = dt.datetime.now(KST).replace(microsecond=0)
     start_date = started.date() + dt.timedelta(days=7)
@@ -145,6 +235,21 @@ def main():
     committed = "PREPARE_COMMIT_CONFIRMED" in markers
     if proc is not None and proc.returncode == 0 and committed:
         summary = render(started, run_id, crew_id, crew_name, args, cfg, "커밋 확인", "크루 준비 완료")
+        if redis:
+            state, detail = init_redis(redis, cfg, crew_id, env)
+            if state != "성공":
+                result = render(started, run_id, crew_id, crew_name, args, cfg, "커밋 확인",
+                                f"DB 커밋 확인 / Redis init {state}")
+                result += f"\nRedis 키: {redis['prefix']}:crew:{crew_id}\n상세: {detail}"
+                try:
+                    log.write(result + "\n\n------\n\n")
+                    log.flush()
+                    os.fsync(log.fileno())
+                except OSError as exc:
+                    print(f"결과 로그 기록 실패: {exc}", file=sys.stderr)
+                print(result, file=sys.stderr)
+                raise SystemExit(4)
+            summary += f"\nRedis 키: {redis['prefix']}:crew:{crew_id}\nRedis init: 성공"
         run_env = f"TARGET_RPS={args.rps} REQUESTS={args.requests} RUN_ID={run_id}"
         try:
             log.write(summary + "\n\n" + run_env + "\n\n------\n\n")
