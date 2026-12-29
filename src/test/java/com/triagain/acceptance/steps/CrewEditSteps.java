@@ -64,6 +64,14 @@ public class CrewEditSteps {
 		scenarioContext.setResponse(response);
 	}
 
+	@만일("크루 목표를 {int}자로 수정한다")
+	public void 크루_목표를_지정_길이로_수정한다(int length) {
+		EditCrewRequest request = new EditCrewRequest(null, "가".repeat(length), null, null, null);
+		ExtractableResponse<Response> response = crewAdapter.editCrew(
+				scenarioContext.getUserId(), scenarioContext.getCrewId(), request);
+		scenarioContext.setResponse(response);
+	}
+
 	@만일("빈 body로 크루를 수정한다")
 	public void 빈_body로_크루를_수정한다() {
 		EditCrewRequest request = new EditCrewRequest(null, null, null, null, null);

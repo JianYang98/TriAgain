@@ -77,6 +77,16 @@ public class CrewCreationSteps {
 		storeCrewContext(response);
 	}
 
+	@만일("목표를 {int}자로 하여 크루를 생성한다")
+	public void 목표를_지정_길이로_크루를_생성한다(int length) {
+		CreateCrewRequest request = new CreateCrewRequest(
+				"테스트 크루", "가".repeat(length), "인증 내용", VerificationType.TEXT,
+				10, LocalDate.now().plusDays(1), LocalDate.now().plusDays(14), true, null, CrewCategory.ETC, null
+		);
+		ExtractableResponse<Response> response = crewAdapter.createCrew(scenarioContext.getUserId(), request);
+		scenarioContext.setResponse(response);
+	}
+
 	@만일("시작일을 오늘로 설정하여 크루를 생성한다")
 	public void 시작일을_오늘로_설정하여_크루를_생성한다() {
 		CreateCrewRequest request = new CreateCrewRequest(
