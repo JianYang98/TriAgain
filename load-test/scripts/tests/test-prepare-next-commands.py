@@ -37,9 +37,9 @@ class PrepareNextCommandsTest(unittest.TestCase):
         script.write_text("#!/bin/sh\n" + command + "\n")
         script.chmod(0o700)
 
-    def prepare(self, python_options=(), *, rps=150, requests=1200, extra=("--warmup",), env=None):
+    def prepare(self, python_options=(), *, rps=150, requests=1200, capacity=10, extra=("--warmup",), env=None):
         command = [sys.executable, *python_options, str(PREPARE), "--config", str(self.config),
-                   "--rps", str(rps), "--capacity", "10", "--requests", str(requests), *extra]
+                   "--rps", str(rps), "--capacity", str(capacity), "--requests", str(requests), *extra]
         result = subprocess.run(command, text=True, capture_output=True,
                                 env={**os.environ, "HOME": str(self.home), "PATH": str(self.bin), **(env or {})})
         return result.returncode, result.stdout, result.stderr
@@ -119,6 +119,18 @@ class PrepareNextCommandsTest(unittest.TestCase):
         code, output, errors = self.prepare(rps=100, requests=100)
         self.assertEqual((code, errors), (0, ""))
         self.assertIn("TARGET_RPS=100 REQUESTS=100 ", output)
+
+    def test_capacity_limit_is_checked_before_psql(self):
+        code, output, errors = self.prepare(capacity=10_000)
+        self.assertEqual((code, errors), (0, ""))
+        self.assertIn("크루 정원: 10000명", output)
+
+        psql_called = self.home / "psql-called"
+        self.write_command("bin/psql", f': > "{psql_called}"')
+        code, output, errors = self.prepare(capacity=10_001)
+        self.assertEqual((code, output), (2, ""))
+        self.assertIn("1~10000", errors)
+        self.assertFalse(psql_called.exists())
 
     def test_unconfirmed_commit_prints_no_commands(self):
         self.write_command("bin/psql", "printf '%s\\n' PREPARE_COMMIT_ATTEMPT")
